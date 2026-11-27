@@ -152,3 +152,21 @@ describe('validateEdit', () => {
     expect(validateEdit({ masuk: '09:00', pulang: '19:00', bolongs: [{ from: '12:00', to: '13:00' }, { from: '12:30', to: '13:30' }] })).toMatch(/tidak boleh sebelum/);
   });
 });
+
+describe('pulang otomatis mengikuti jam kerja karyawan (jadwal)', () => {
+  // Y = 2026-10-05 = Senin (hari Part Time); Full Time hanya Sabtu-Minggu.
+  const jadwal = { ft: { start: '09:00', end: '19:00' }, pt: { start: '17:00', end: '21:00' }, ftDays: [6, 0] };
+  const pulangOf = (logs, e) => prep(logs, [e]).logs.find(l => l.type === 'pulang' && l.auto);
+  it('hari Part Time: lupa pulang = jam selesai Part Time', () => {
+    expect(pulangOf([L('a', 'masuk', '17:00')], emp('a', { work_schedule: jadwal }))).toMatchObject({ time: '21:00', auto: true });
+  });
+  it('hari Part Time tapi masuk jam Full Time (09:00): lupa pulang = jam selesai Full Time', () => {
+    expect(pulangOf([L('a', 'masuk', '09:00')], emp('a', { work_schedule: jadwal }))).toMatchObject({ time: '19:00' });
+  });
+  it('masuk setelah jam selesai Part Time tidak ditebak', () => {
+    expect(pulangOf([L('a', 'masuk', '21:00')], emp('a', { work_schedule: jadwal }))).toBeUndefined();
+  });
+  it('tanpa jadwal tetap 19:00', () => {
+    expect(pulangOf([L('a', 'masuk', '17:00')], emp('a'))).toMatchObject({ time: '19:00' });
+  });
+});

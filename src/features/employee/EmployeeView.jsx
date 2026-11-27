@@ -7,6 +7,8 @@ import { useEmployeeData } from '../../hook/useEmployeeData';
 import { applySort } from '../../utils/sortUtils';
 import { toLocalDateString } from '../../utils/formatters';
 import useDirty from '../../hook/useDirty';
+import WorkScheduleFields from './WorkScheduleFields';
+import { scheduleToForm, summarizeSchedule } from '../payroll/workSchedule';
 import { showToast } from '../../lib/toast';
 import {
   EMPLOYEE_STATUS_OPTIONS, EMPLOYEE_ROLE_OPTIONS, OVERTIME_RATE_PER_30MIN, statusInfo, roleInfo, statusChange,
@@ -31,6 +33,7 @@ const emptyForm = () => ({
   id: '', externalId: '', name: '', phone: '', address: '',
   hourlyRate: 0, fullTimeBonus: 0, overtimeRate30: OVERTIME_RATE_PER_30MIN,
   startDate: toLocalDateString(), status: 'aktif', resignDate: '', role: 'kasir',
+  schedule: scheduleToForm(null),   // jam kerja: bawaan Full Time 09.00-19.00 setiap hari (permintaan pemilik 27 Nov 2026)
 });
 
 // Dropdown status di kartu: bentuk pil berwarna sama dengan Badge status.
@@ -171,10 +174,20 @@ export default function EmployeeView() {
                         className={`px-2.5 py-1.5 rounded-full text-xs font-bold active:scale-95 transition-all ${STATUS_PILL[statusInfo(emp.status).badgeVariant]}`}>
                         {EMPLOYEE_STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </Select>
-                      <IconButton variant="edit" ghost title="Edit Karyawan" onClick={() => { setForm({ ...emptyForm(), ...emp }); setIsEditing(true); }}><Edit3 className="w-4 h-4" /></IconButton>
+                      <IconButton variant="edit" ghost title="Edit Karyawan" onClick={() => { setForm({ ...emptyForm(), ...emp, schedule: scheduleToForm(emp.schedule) }); setIsEditing(true); }}><Edit3 className="w-4 h-4" /></IconButton>
                     </div>
                     )}
                   </div>
+                  {summarizeSchedule(emp.schedule).length > 0 && (
+                  <div className="space-y-1.5 border-t border-slate-100 dark:border-slate-800 pt-3 mb-3 text-sm" data-testid="kartu-jam-kerja">
+                    {summarizeSchedule(emp.schedule).map(r => (
+                      <div key={r.kind} className="flex items-center justify-between gap-3">
+                        <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${r.kind === 'ft' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400'}`}>{r.kind === 'ft' ? 'Full Time' : 'Part Time'}</span>
+                        <span className="font-bold text-slate-700 dark:text-slate-200 text-right">{r.days} · {r.hours}</span>
+                      </div>
+                    ))}
+                  </div>
+                  )}
                   {canWage && (
                   <div className="space-y-1.5 border-t border-slate-100 dark:border-slate-800 pt-3 text-sm">
                     <div className="flex justify-between"><span className="text-slate-500 font-medium">Upah/Jam:</span><span className="font-bold text-accent-600 dark:text-accent-400">{formatRupiah(emp.hourlyRate)}</span></div>
@@ -211,6 +224,7 @@ export default function EmployeeView() {
               value={form.fullTimeBonus || ''} onChange={e => setForm({ ...form, fullTimeBonus: e.target.value ? Number(e.target.value) : '' })} />
             <NominalInput label="Tarif Lembur per 30 Menit (Rp)" variant="muted"
               value={form.overtimeRate30 ?? OVERTIME_RATE_PER_30MIN} onChange={e => setForm({ ...form, overtimeRate30: e.target.value ? Number(e.target.value) : '' })} />
+            <WorkScheduleFields value={form.schedule || scheduleToForm(null)} onChange={schedule => setForm({ ...form, schedule })} />
             <Input type="date" label="Mulai Kerja" variant="muted" value={form.startDate || ''} onChange={e => setForm({ ...form, startDate: e.target.value })} />
           </div>
           <Button variant="primary" size="full" onClick={handleSave} disabled={busy}>{busy ? 'Menyimpan...' : 'Simpan Data Karyawan'}</Button>

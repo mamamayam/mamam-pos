@@ -11,8 +11,9 @@
  *   1. koreksi owner (applyOverrides)  — hari yang dikoreksi memakai data koreksi
  *   2. aturan otomatis (applyAutoRules):
  *        a. LUPA PULANG: hari sudah lewat, ada masuk, tidak ada pulang, tidak ada
- *           bolong yang menggantung -> pulang otomatis 19:00 (ikut aturan bonus
- *           full time biasa: masuk <= 09:00 dan pulang >= 19:00)
+ *           bolong yang menggantung -> pulang otomatis di jam SELESAI kerja hari itu
+ *           (bawaan 19:00; karyawan berjadwal: jam Full/Part Time hari itu). Ikut aturan
+ *           bonus full time biasa: masuk <= jam mulai dan pulang >= jam selesai)
  *        b. LIBUR OTOMATIS: karyawan aktif tanpa catatan apa pun pada hari yang
  *           sudah lewat -> libur (tidak mengubah gaji; hanya tampilan & hitungan)
  *   "Hari sudah lewat" = tanggalnya sebelum hari ini ATAU hari ini sudah lewat
@@ -21,9 +22,10 @@
  *   itu "sudah lewat" menurut aturan yang sama.
  */
 import { findStuckBolong, timeToMinutes, parseIsoDate, formatIsoDate } from '../payroll/payrollEngine.js';
+import { autoPulangText } from '../payroll/workSchedule.js';
 
 export const CUTOFF_MINUTES = 21 * 60;       // 21:00
-export const AUTO_PULANG_TIME = '19:00';
+export const AUTO_PULANG_TIME = '19:00';     // bawaan; karyawan berjadwal memakai jam selesai hari itu (workSchedule.shiftFor)
 export const LIBUR_LOOKBACK_DAYS = 60;       // sama seperti backfill libur di mamam-global
 
 const addDays = (iso, n) => formatIsoDate(new Date(parseIsoDate(iso).getTime() + n * 86400000));
@@ -92,6 +94,7 @@ export function applyAutoRules(logs, employees, period, today, nowMinutes) {
 
   const added = [];
   let autoPulangCount = 0, autoLiburCount = 0;
+  const scheduleOf = new Map((employees || []).map(e => [e.id, e.schedule ?? e.work_schedule ?? null]));
 
   // a. lupa pulang
   for (const [k, dayLogs] of groups) {
@@ -100,8 +103,9 @@ export function applyAutoRules(logs, employees, period, today, nowMinutes) {
     const masuk = dayLogs.find(l => l.type === 'masuk' && l.time);
     if (!masuk || dayLogs.some(l => l.type === 'pulang')) continue;
     if (findStuckBolong(dayLogs)) continue;                              // bolong menggantung ditangani engine
-    if (timeToMinutes(masuk.time) >= timeToMinutes(AUTO_PULANG_TIME)) continue;   // masuk malam: jangan menebak
-    added.push({ id: `auto-pulang-${employeeId}-${date}`, employeeId, date, type: 'pulang', time: AUTO_PULANG_TIME, auto: true });
+    const endText = autoPulangText(scheduleOf.get(employeeId), date, masuk.time);   // jam selesai kerja karyawan pada hari itu
+    if (timeToMinutes(masuk.time) >= timeToMinutes(endText)) continue;       // masuk malam: jangan menebak
+    added.push({ id: `auto-pulang-${employeeId}-${date}`, employeeId, date, type: 'pulang', time: endText, auto: true });
     autoPulangCount++;
   }
 

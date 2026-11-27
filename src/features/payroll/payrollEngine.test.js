@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   weekPeriodForDate, shiftWeek, monthPeriod, computeDayResult, computePayroll,
-  findStuckBolong, roundedWage, computeAttendance, isOnShiftNow, todayStatus,
+  findStuckBolong, roundedWage, computeAttendance, isOnShiftNow, todayStatus, rangePeriod,
 } from './payrollEngine.js';
 import {
   seedEmployees, seedAttendance, seedAdditions, seedDeductions, seedOpeningBalances, PLACEHOLDER_TODAY,
@@ -219,5 +219,73 @@ describe('roundedWage & tambahan', () => {
     expect(isOnShiftNow([log('masuk', '09:00'), log('bolong', '12:00')])).toBe(false);
     expect(isOnShiftNow([log('masuk', '09:00'), log('pulang', '19:00')])).toBe(false);
     expect(todayStatus([], E, '2026-09-11')).toBe('belumAbsen');
+  });
+});
+
+// ── Jadwal kerja per karyawan (permintaan pemilik 27 Nov 2026; workSchedule.js) ──────────────
+describe('jadwal kerja per karyawan', () => {
+  // Freelancer: Full Time Sab-Min 09:00-19:00, Part Time Sen-Jum 17:00-21:00. 2026-11-27 Jumat, 28 Sabtu.
+  const emp = { id: 'f1', wagePerHour: 15000, bonusFullTime: 25000, overtimeRatePer30Min: 5000, schedule: { ft: { start: '09:00', end: '19:00' }, pt: { start: '17:00', end: '21:00' }, ftDays: [0, 6] } };
+  const L = (type, time, date) => ({ id: `${type}-${date}`, employeeId: 'f1', date, type, time });
+  const run = (logs, date) => computeDayResult(logs, emp, date, '2026-12-31');
+  const PT = '2026-11-27', FT = '2026-11-28';
+
+  it('hari Part Time: upah hanya di dalam jam Part Time; menuntaskan jam Part Time = dapat bonus Full Time', () => {
+    const r = run([L('masuk', '17:00', PT), L('pulang', '21:00', PT)], PT);
+    expect(r).toMatchObject({ status: 'hadir', workedMinutes: 240, overtimeMinutes: 0, fullTimeBonus: true });
+    expect(r.shift).toMatchObject({ kind: 'pt', start: 1020, end: 1260 });
+  });
+  it('hari Part Time: jam Full Time 09:00-19:00 TIDAK dipakai (masuk 17:00 bukan telat, pulang 19:00 bukan pulang awal)', () => {
+    expect(run([L('masuk', '17:00', PT), L('pulang', '19:00', PT)], PT)).toMatchObject({ workedMinutes: 120, overtimeMinutes: 0 });
+  });
+  it('hari Part Time 09:00-14:00: tuntas = bonus saja, upah tetap hanya 5 jam', () => {
+    const e2 = { ...emp, schedule: { ft: { start: '09:00', end: '19:00' }, pt: { start: '09:00', end: '14:00' }, ftDays: [0, 6] } };
+    const r = computeDayResult([L('masuk', '09:00', PT), L('pulang', '14:00', PT)], e2, PT, '2026-12-31');
+    expect(r).toMatchObject({ workedMinutes: 300, overtimeMinutes: 0, fullTimeBonus: true });
+    expect(r.shift.kind).toBe('pt');
+  });
+  it('hari Part Time: telat sedikit atau pulang awal = tanpa bonus', () => {
+    expect(run([L('masuk', '17:05', PT), L('pulang', '21:00', PT)], PT).fullTimeBonus).toBe(false);
+    expect(run([L('masuk', '17:00', PT), L('pulang', '20:55', PT)], PT).fullTimeBonus).toBe(false);
+  });
+  it('hari Part Time: lembur pagi kalau masuk 30 menit sebelum mulai, lembur sore kalau pulang 30 menit sesudah selesai', () => {
+    expect(run([L('masuk', '16:30', PT), L('pulang', '21:00', PT)], PT)).toMatchObject({ workedMinutes: 240, overtimeMinutes: 30 });
+    expect(run([L('masuk', '17:00', PT), L('pulang', '21:30', PT)], PT)).toMatchObject({ workedMinutes: 240, overtimeMinutes: 30 });
+    expect(run([L('masuk', '16:31', PT), L('pulang', '21:29', PT)], PT)).toMatchObject({ overtimeMinutes: 0 });
+  });
+  it('hari Full Time (weekend): aturan lama 09:00-19:00 dan bonus Full Time', () => {
+    const r = run([L('masuk', '09:00', FT), L('pulang', '19:00', FT)], FT);
+    expect(r).toMatchObject({ workedMinutes: 600, overtimeMinutes: 0, fullTimeBonus: true });
+    expect(r.shift.kind).toBe('ft');
+  });
+  it('hari Full Time: masuk 17:00 (jam Part Time) di hari weekend = telat, tanpa bonus', () => {
+    expect(run([L('masuk', '17:00', FT), L('pulang', '21:00', FT)], FT)).toMatchObject({ workedMinutes: 120, overtimeMinutes: 120, fullTimeBonus: false });
+  });
+  it('periode campuran: weekend full time + weekdays part time dijumlah dengan benar', () => {
+    const logs = [L('masuk', '17:00', PT), L('pulang', '21:00', PT), L('masuk', '09:00', FT), L('pulang', '19:00', FT)];
+    const a = computeAttendance(emp, logs, rangePeriod('2026-11-27', '2026-11-29'), '2026-12-31');
+    expect(a).toMatchObject({ hadirDays: 2, fullTimeDays: 2, totalWorkedMinutes: 840, wagePay: 210000, fullTimeBonusPay: 50000 });
+    expect(a.dayRows.map((d) => d.shift.kind)).toEqual(['pt', 'ft']);
+  });
+  it('hari Part Time tapi dikerjakan Full Time penuh (09:00-19:00): jadi hari Full Time, dapat bonus', () => {
+    const r = run([L('masuk', '09:00', PT), L('pulang', '19:00', PT)], PT);
+    expect(r).toMatchObject({ workedMinutes: 600, overtimeMinutes: 0, fullTimeBonus: true });
+    expect(r.shift.kind).toBe('ft');
+  });
+  it('hari Part Time dikerjakan 09:00-21:00: jam Full Time + lembur sore 2 jam, tetap dapat bonus', () => {
+    expect(run([L('masuk', '09:00', PT), L('pulang', '21:00', PT)], PT)).toMatchObject({ workedMinutes: 600, overtimeMinutes: 120, fullTimeBonus: true });
+  });
+  it('hari Part Time: belum menutup jam Full Time (09:10-19:00 atau 09:00-18:50) tetap Part Time, tanpa bonus', () => {
+    expect(run([L('masuk', '09:10', PT), L('pulang', '19:00', PT)], PT)).toMatchObject({ fullTimeBonus: false });
+    expect(run([L('masuk', '09:00', PT), L('pulang', '18:50', PT)], PT).shift.kind).toBe('pt');
+  });
+  it('hari Part Time: bolong nyangkut dipakai sebagai jam pulang tidak menaikkan jadi Full Time', () => {
+    const r = run([L('masuk', '09:00', PT), L('bolong', '19:30', PT)], PT);
+    expect(r).toMatchObject({ effectiveFromBolong: true, fullTimeBonus: false });
+    expect(r.shift.kind).toBe('pt');
+  });
+  it('karyawan tanpa jadwal = aturan lama di semua hari', () => {
+    const plain = { id: 'f1', wagePerHour: 15000, bonusFullTime: 25000, overtimeRatePer30Min: 5000 };
+    expect(computeDayResult([L('masuk', '09:00', PT), L('pulang', '19:00', PT)], plain, PT, '2026-12-31')).toMatchObject({ workedMinutes: 600, fullTimeBonus: true });
   });
 });

@@ -9,7 +9,9 @@
  * Jangan "memperbaiki" aturan di sini tanpa mengubah B juga.
  *
  * Aturan (dari B):
- *  - Jam toko tetap 09:00–19:00 untuk semua karyawan.
+ *  - Jam kerja bawaan 09:00–19:00. SATU-SATUNYA beda dengan B (permintaan pemilik 27 Nov 2026, lihat docs/payroll-rules.md):
+ *    karyawan boleh punya jadwal sendiri (workSchedule.js: jam Full Time, jam Part Time, hari Full Time). Tanpa jadwal =
+ *    persis aturan B. Di bawah, "09:00" dan "19:00" berarti MULAI dan SELESAI jam kerja karyawan pada hari itu.
  *  - Lembur pagi: masuk <= 08:30  -> (09:00 - jam masuk) menit.
  *  - Lembur sore: pulang >= 19:30 -> (jam pulang - 19:00) menit.
  *  - Uang lembur = floor(TOTAL menit lembur dalam periode / 30) x tarif per 30 menit.
@@ -17,7 +19,8 @@
  *    hanya dibayar lewat lembur (tidak dobel).
  *  - Jam bolong (bolong -> masuk_lagi berikutnya) dikurangkan, hanya bagian
  *    yang jatuh di dalam jam normal.
- *  - Bonus Full Time: masuk <= 09:00 DAN pulang >= 19:00, per hari.
+ *  - Bonus Full Time: masuk <= jam mulai DAN pulang >= jam selesai hari itu, per hari (bawaan 09:00 dan 19:00). Hari Part Time yang
+ *    seluruh jam Part Time-nya dituntaskan juga dapat bonus (besarnya sama); hari Part Time yang dikerjakan Full Time penuh dihitung hari Full Time.
  *  - Bolong yang "nyangkut" (tidak ada masuk_lagi sesudahnya) TIDAK pernah
  *    otomatis dianggap pulang di hari yang sama. Baru dianggap pulang setelah
  *    harinya lewat; sebelum itu statusnya "perlu klarifikasi".
@@ -28,13 +31,15 @@
  * mingguan (Jumat–Kamis) tidak mungkin berbeda hasilnya.
  *
  * Bentuk data:
- *   employee: { id, wagePerHour, bonusFullTime, overtimeRatePer30Min }
+ *   employee: { id, wagePerHour, bonusFullTime, overtimeRatePer30Min, schedule? }
  *   log:      { id, employeeId, date:'YYYY-MM-DD', type, time:'HH:mm'|null, auto? }
  *             type: 'masuk' | 'masuk_lagi' | 'bolong' | 'pulang' | 'libur'
  *   tambahan/potongan: { id, employeeId, label, amount, date, category }
  */
 
-// ── Konstanta (menit sejak tengah malam) ─────────────────────────────
+import { shiftFor, effectiveShift } from './workSchedule.js';
+
+// ── Konstanta (menit sejak tengah malam) — jam kerja BAWAAN; jadwal karyawan menggantinya per hari ──
 export const STORE_START_MINUTES = 9 * 60;                 // 09:00
 export const STORE_END_MINUTES = 19 * 60;                  // 19:00
 export const OT_MORNING_THRESHOLD_MINUTES = 8 * 60 + 30;   // 08:30
@@ -99,19 +104,26 @@ export function findStuckBolong(dayLogs) {
   return null;
 }
 
-function resultWithClockOut(dayLogs, masuk, clockOutMinutes, effectiveFromBolong) {
+const OT_THRESHOLD_MINUTES = 30;   // lembur mulai dihitung kalau masuk >= 30 menit sebelum mulai / pulang >= 30 menit sesudah selesai
+
+function resultWithClockOut(dayLogs, masuk, clockOutMinutes, effectiveFromBolong, employee, date) {
   const masukMin = minutesOf(masuk);
   const pulangMin = clockOutMinutes;
+  // Jam kerja hari ini: dari jadwal karyawan; hari Part Time yang dikerjakan Full Time penuh dihitung hari Full Time (+ bonus).
+  const shift = effectiveFromBolong ? shiftFor(employee?.schedule, date) : effectiveShift(employee?.schedule, date, masukMin, pulangMin);
+  const { start: startMin, end: endMin } = shift;   // jam kerja karyawan hari ini (bawaan 09:00–19:00)
+  const morningLimit = startMin - OT_THRESHOLD_MINUTES;
+  const eveningLimit = endMin + OT_THRESHOLD_MINUTES;
 
   // Lembur: pagi (masuk <= 08:30) + sore (pulang >= 19:30). Bolong yang dipakai
   // sebagai jam pulang tidak pernah menghasilkan lembur sore.
   let overtimeMinutes = 0;
-  if (masukMin <= OT_MORNING_THRESHOLD_MINUTES) overtimeMinutes += STORE_START_MINUTES - masukMin;
-  if (!effectiveFromBolong && pulangMin >= OT_EVENING_THRESHOLD_MINUTES) overtimeMinutes += pulangMin - STORE_END_MINUTES;
+  if (masukMin <= morningLimit) overtimeMinutes += startMin - masukMin;
+  if (!effectiveFromBolong && pulangMin >= eveningLimit) overtimeMinutes += pulangMin - endMin;
 
   // Menit upah biasa dijepit KE DALAM jam toko; di luar itu hanya lembur.
-  const normalStart = Math.max(masukMin, STORE_START_MINUTES);
-  const normalEnd = Math.min(pulangMin, STORE_END_MINUTES);
+  const normalStart = Math.max(masukMin, startMin);
+  const normalEnd = Math.min(pulangMin, endMin);
   const grossNormalMinutes = Math.max(0, normalEnd - normalStart);
 
   // Kurangi jeda bolong -> masuk_lagi, hanya bagian di dalam jam normal.
@@ -134,9 +146,11 @@ function resultWithClockOut(dayLogs, masuk, clockOutMinutes, effectiveFromBolong
     workedMinutes: Math.max(0, worked),
     overtimeMinutes,
     bolongMinutes,
-    fullTimeBonus: !effectiveFromBolong && masukMin <= STORE_START_MINUTES && pulangMin >= STORE_END_MINUTES,
+    // Bonus = menuntaskan SELURUH jam kerja hari itu (Full Time ATAU Part Time sesuai jadwal; permintaan pemilik 27 Nov 2026). Besarnya sama.
+    fullTimeBonus: !effectiveFromBolong && masukMin <= startMin && pulangMin >= endMin,
     effectiveFromBolong,
     stuckBolongTime: null,
+    shift,
   };
 }
 
@@ -150,7 +164,7 @@ const emptyDay = (status, extra = {}) => ({
  * `date` dan `today` berupa tanggal ISO; "hari sudah lewat" = date < today.
  * Status: 'hadir' | 'libur' | 'belumAbsen' | 'belumPulang' | 'perluKlarifikasi'.
  */
-export function computeDayResult(dayLogs, _employee, date, today) {
+export function computeDayResult(dayLogs, employee, date, today) {
   const masuk = firstOfType(dayLogs, 'masuk');
   const pulang = firstOfType(dayLogs, 'pulang');
   const libur = firstOfType(dayLogs, 'libur');
@@ -164,11 +178,11 @@ export function computeDayResult(dayLogs, _employee, date, today) {
     // janggal yang tidak pernah kita tebak): butuh keputusan manusia.
     if (pulang || !dayHasEnded) return emptyDay('perluKlarifikasi', { stuckBolongTime: stuck.time });
     // Hari sudah lewat dan tidak ada yang mengklarifikasi: bolong itu jam pulang.
-    return resultWithClockOut(dayLogs, masuk, minutesOf(stuck), true);
+    return resultWithClockOut(dayLogs, masuk, minutesOf(stuck), true, employee, date);
   }
 
   if (!pulang) return emptyDay('belumPulang');
-  return resultWithClockOut(dayLogs, masuk, minutesOf(pulang), false);
+  return resultWithClockOut(dayLogs, masuk, minutesOf(pulang), false, employee, date);
 }
 
 // ── Aturan per periode ───────────────────────────────────────────────

@@ -5,6 +5,7 @@ import { loadAttendance } from '../features/payroll/attendanceProvider';
 import { toLocalDateString } from '../utils/formatters';
 import { employeeGrossCost } from '../features/payroll/payrollCost';
 import { prepareLogs, nowMinutesOf } from '../features/attendance/dayRules';
+import { normalizeSchedule } from '../features/payroll/workSchedule';
 import { fetchOverrides } from './attendanceOverrides';
 import { isOnDuty } from '../features/employee/employeeOptions';
 import { isCountedAddition, countPendingAdditions } from '../features/payroll/additionApproval';
@@ -31,6 +32,7 @@ const day = (v) => String(v).slice(0, 10);
 
 const toEngineEmployee = (e) => ({
   id: e.id, wagePerHour: e.wage_per_hour, bonusFullTime: e.bonus_full_time, overtimeRatePer30Min: e.overtime_rate_per_30_min,
+  schedule: normalizeSchedule(e.work_schedule),   // jam kerja per karyawan (migrasi 025); kosong = 09:00–19:00 setiap hari
 });
 
 export function usePayrollData({ period, attendanceClient = supabase }) {

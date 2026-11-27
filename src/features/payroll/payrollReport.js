@@ -1,5 +1,6 @@
 import { parseIsoDate, findStuckBolong, timeToMinutes } from './payrollEngine';
 import { buildAttachments, parseDetail } from './additionDetail';
+import { shiftNote } from './workSchedule';
 
 /**
  * payrollReport — susunan data "Laporan Gaji" satu karyawan (periode mingguan DAN bulanan). FUNGSI MURNI (dites).
@@ -171,7 +172,9 @@ export function buildPayrollReport(payroll, { formatRupiah, withOpening = true, 
     const lines = [];
     if (row?.status === 'hadir') {
       const s = share.get(date);
-      lines.push({ key: 'upah', label: `Upah Jam Kerja (${fmtHM(row.workedMinutes)}${row.bolongMinutes > 0 ? ` · bolong ${row.bolongMinutes}m` : ''})`, plus: s.upah, minus: 0 });
+      // Jam kerja hari itu ikut tampil kalau beda dari bawaan (Full Time 09.00-19.00): hari Part Time atau jadwal karyawan sendiri (workSchedule.js).
+      const note = row.shift ? shiftNote(row.shift) : null;
+      lines.push({ key: 'upah', label: `Upah Jam Kerja (${fmtHM(row.workedMinutes)}${row.bolongMinutes > 0 ? ` · bolong ${row.bolongMinutes}m` : ''})${note ? ` · ${note}` : ''}`, plus: s.upah, minus: 0 });
       if (row.overtimeMinutes > 0) lines.push({ key: 'lembur', label: `Uang Lembur (${s.blocks} blok)`, plus: s.lembur, minus: 0 });
       if (row.fullTimeBonus) lines.push({ key: 'bonus', label: 'Bonus Full Time', plus: bonusPerDay, minus: 0 });
     } else if (row) {

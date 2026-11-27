@@ -10,7 +10,7 @@ Tes patokan: `payrollEngine.test.js` (nilainya sama dengan tes B; fixture dibuat
 
 ## Aturan B (yang dipakai C)
 
-- Jam toko tetap 09:00–19:00.
+- Jam toko 09:00–19:00 (bawaan; per karyawan bisa diubah, lihat bagian Jam kerja per karyawan di bawah).
 - Lembur pagi hanya kalau masuk <= 08:30 (dihitung dari masuk sampai 09:00).
 - Lembur sore hanya kalau pulang >= 19:30 (dihitung dari 19:00 sampai jam pulang).
 - Uang lembur ditutup **PER HARI**: blok hari itu = floor(menit lembur hari itu / 30), uang lembur = jumlah blok semua hari x tarif per 30 menit.
@@ -20,6 +20,23 @@ Tes patokan: `payrollEngine.test.js` (nilainya sama dengan tes B; fixture dibuat
 - Jam bolong dikurangi, hanya bagian di dalam jam toko.
 - Bonus Full Time: masuk <= 09:00 dan pulang >= 19:00.
 - Bolong yang nyangkut: dibayar sampai jam bolong setelah harinya lewat; di hari yang sama "perlu klarifikasi".
+
+## Jam kerja per karyawan (permintaan pemilik 27 Nov 2026, migrasi 025)
+
+**Diubah di C (mamam-pos); B (mamam-kasir) belum disamakan.** Jam 09:00–19:00 di atas kini hanya BAWAAN. Tiap karyawan boleh punya jadwal sendiri
+(`employees.work_schedule`, diisi di layar Karyawan > Jam Kerja; `workSchedule.js`, dites): jam Full Time, jam Part Time, dan hari mana yang Full Time
+(sisanya Part Time). Contoh freelancer: Sab–Min Full Time 09.00–19.00, Sen–Jum Part Time 17.00–21.00. Karyawan tanpa jadwal = bawaan, gajinya TIDAK berubah.
+
+- Upah, lembur pagi (masuk <= mulai − 30 menit), dan lembur sore (pulang >= selesai + 30 menit) memakai jam hari itu, bukan lagi 09:00/19:00.
+  Lembur tetap ditutup per hari (blok 30 menit).
+- **Bonus Full Time** = masuk <= jam mulai dan pulang >= jam selesai hari itu, untuk hari Full Time MAUPUN Part Time (menuntaskan seluruh jam Part Time
+  juga dapat bonus; hanya bonusnya, upah dan lembur tetap menurut jam Part Time). Bolong yang nyangkut tidak dapat bonus.
+- **Hari Part Time dikerjakan sepanjang jam Full Time** (masuk <= mulai Full Time dan pulang >= selesai Full Time) = dihitung hari Full Time: upah memakai
+  jam Full Time, ada Bonus Full Time, dan tidak ada hitungan lembur untuk jam itu (`effectiveShift`).
+- **Lupa pulang** otomatis = jam selesai hari itu (hari Part Time yang masuknya sudah jam Full Time memakai selesai Full Time; masuk setelah jam selesai tidak ditebak).
+- Jam selesai maksimal 21.00 (setelah itu hari dianggap sudah lewat): `MAX_END_MINUTES` di `workSchedule.js` harus sama dengan `CUTOFF_MINUTES` di `dayRules.js`.
+- Rincian Harian memberi keterangan jam di baris upah bila beda dari bawaan (mis. "Part Time 17.00–21.00").
+- Web absensi (repo `mamam-absensi`) tidak berubah: hanya mencatat log. Sebelum migrasi 025 dijalankan, app tetap jalan; menyimpan jadwal khusus memberi petunjuk menjalankannya.
 
 ## Beda dengan mamam-global (A), diukur pada skenario yang sama
 

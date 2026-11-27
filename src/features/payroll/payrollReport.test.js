@@ -183,6 +183,16 @@ describe('buildPayrollReport — baris harian', () => {
     expect(d9.lines).toEqual([{ key: 'status', label: 'Libur', plus: 0, minus: 0 }]);
   });
 
+  it('hari berjam kerja khusus (Part Time) menampilkan jamnya di baris upah; jam standar tidak', () => {
+    const pt = { kind: 'pt', start: 1020, end: 1260, startText: '17:00', endText: '21:00' };
+    const ft = { kind: 'ft', start: 540, end: 1140, startText: '09:00', endText: '19:00' };
+    const r = buildPayrollReport(payroll({
+      attendance: attendance({ dayRows: [hadir('2026-10-05', 240, { shift: pt }), hadir('2026-10-06', 600, { shift: ft })], hadirDays: 2, totalWorkedMinutes: 840, wagePay: 210000 }),
+    }), { formatRupiah: rp });
+    expect(r.days[0].lines[0].label).toBe('Upah Jam Kerja (4j 00m) · Part Time 17.00–21.00');
+    expect(r.days[1].lines[0].label).toBe('Upah Jam Kerja (10j 00m)');
+  });
+
   it('jam masuk s/d pulang dari clocks; hari tanpa jam = null; bolong dianggap pulang memakai jam bolong', () => {
     const r = buildPayrollReport(payroll({
       attendance: attendance({ dayRows: [hadir('2026-10-05', 500), hadir('2026-10-06', 400, { effectiveFromBolong: true }), { date: '2026-10-07', status: 'libur' }] }),

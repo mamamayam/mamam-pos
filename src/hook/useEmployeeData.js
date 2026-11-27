@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { parseBackupEmployees } from '../features/employee/backupImport';
 import { OVERTIME_RATE_PER_30MIN } from '../features/employee/employeeOptions';
+import { normalizeSchedule, scheduleFromForm, scheduleToDb, validateSchedule } from '../features/payroll/workSchedule';
 
 /**
  * useEmployeeData — layer data Karyawan, ONLINE-FIRST.
@@ -16,7 +17,11 @@ import { OVERTIME_RATE_PER_30MIN } from '../features/employee/employeeOptions';
  * referensinya (ON DELETE SET NULL); nama tetap ada lewat salinan nama.
  */
 
-const fail = (error, aksi) => { throw new Error(`${aksi}: ${error.message}`); };
+export const SCHEDULE_MIGRATION_HINT = 'Jam kerja butuh migrasi baru: jalankan supabase/migrations/025_jadwal_kerja.sql di SQL Editor dulu.';
+const fail = (error, aksi) => {
+  if (/work_schedule/i.test(error.message || '')) throw new Error(SCHEDULE_MIGRATION_HINT);
+  throw new Error(`${aksi}: ${error.message}`);
+};
 const day = (v) => (v ? String(v).slice(0, 10) : '');
 
 const toUi = (e) => ({
@@ -26,6 +31,8 @@ const toUi = (e) => ({
   hourlyRate: e.wage_per_hour, fullTimeBonus: e.bonus_full_time,
   overtimeRate30: e.overtime_rate_per_30_min,
   startDate: day(e.start_date), resignDate: day(e.resign_date),
+  schedule: normalizeSchedule(e.work_schedule),   // jam kerja (migrasi 025); kosong = Full Time 09.00-19.00 setiap hari
+  hasSchedule: e.work_schedule != null,
 });
 
 export function useEmployeeData() {
@@ -48,6 +55,9 @@ export function useEmployeeData() {
     const rate = Number(f.hourlyRate);
     if (!name || !(rate > 0)) throw new Error('Nama dan Upah per jam harus diisi dengan benar!');
     const status = f.status || 'aktif';
+    const scheduleForm = f.schedule ? scheduleFromForm(f.schedule) : null;
+    const scheduleError = scheduleForm ? validateSchedule(scheduleForm) : null;
+    if (scheduleError) throw new Error(scheduleError);
     const row = {
       name, phone: (f.phone || '').trim() || null, address: (f.address || '').trim() || null,
       status, role: f.role || 'kasir',
@@ -58,6 +68,12 @@ export function useEmployeeData() {
       start_date: f.startDate || null,
       resign_date: status === 'resign' ? (f.resignDate || null) : null,
     };
+    // Jam kerja hanya dikirim kalau ada isinya (atau karyawan ini sebelumnya sudah punya jadwal, supaya bisa dikembalikan ke bawaan):
+    // karyawan biasa tetap bisa disimpan walau migrasi 025 belum dijalankan.
+    if (scheduleForm) {
+      const dbValue = scheduleToDb(scheduleForm);
+      if (dbValue !== null || f.hasSchedule) row.work_schedule = dbValue;
+    }
     if (f.id) {
       const { error: e } = await supabase.from('employees').update({ ...row, updated_at: new Date().toISOString() }).eq('id', f.id);
       if (e) fail(e, 'Gagal menyimpan karyawan');

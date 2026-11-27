@@ -1814,3 +1814,6 @@ grant execute on function terapkan_ubah_transaksi(uuid, jsonb, text, text, text,
 grant execute on function ubah_transaksi(uuid, jsonb, boolean, uuid) to anon, authenticated;
 grant execute on function ajukan_ubah_transaksi(uuid, jsonb, text, text, uuid) to anon, authenticated;
 grant execute on function putuskan_ubah_transaksi(uuid, boolean, text) to anon, authenticated;
+
+-- Migrasi 025: jam kerja per karyawan (lihat supabase/migrations/025_jadwal_kerja.sql)
+alter table public.employees add column if not exists work_schedule jsonb;

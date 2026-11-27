@@ -24,9 +24,10 @@ export function useAttendanceDay({ date, attendanceClient = supabase, pollMs = 6
 
   const reload = useCallback(async () => {
     try {
-      const emps = await supabase.from('employees').select('id, name, role, status, external_id, start_date').order('name');
+      // '*' (bukan daftar kolom) supaya work_schedule ikut terbaca dan tetap jalan sebelum migrasi 025.
+      const emps = await supabase.from('employees').select('*').order('name');
       if (emps.error) throw new Error(emps.error.message);
-      const list = (emps.data || []).map(e => ({ id: e.id, name: e.name, role: e.role, status: e.status, externalId: e.external_id || null, startDate: e.start_date ? String(e.start_date).slice(0, 10) : '' }));
+      const list = (emps.data || []).map(e => ({ id: e.id, name: e.name, role: e.role, status: e.status, externalId: e.external_id || null, startDate: e.start_date ? String(e.start_date).slice(0, 10) : '', work_schedule: e.work_schedule ?? null }));
       if (!alive.current) return;
       setEmployees(list);
       const [result, ovr] = await Promise.all([

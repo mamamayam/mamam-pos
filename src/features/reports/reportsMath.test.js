@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  summarizeSales, topMenus, summarizeExpenses, expenseDetailText,
+  summarizeSales, topMenus, summarizeExpenses, groupExpenseCategories, expenseDetailText,
   periodRange, dayStartISO, nextDayStartISO, localDateOf, localDateString,
   shiftMonthKey, monthLabel, dayLabel, shortDateLabel, monthRange, monthOptions, dayOptions, lastDaysRange, shiftDate, reportRange, periodLabel, menuListView, TOP_MENU_COUNT,
 } from './reportsMath.js';
@@ -201,5 +201,38 @@ describe('menuListView (tombol Lainnya di Menu Terlaris)', () => {
     const sales = Array.from({ length: 15 }, (_, i) => ({ total: 0, items: [{ menu_item_id: `m${i}`, name: `Menu ${i}`, qty: i + 1, price: 1000 }] }));
     const all = topMenus(sales, Infinity);
     expect(all).toHaveLength(15); expect(all[0].qty).toBe(15); expect(all[14].qty).toBe(1);
+  });
+});
+
+describe('groupExpenseCategories (Gaji karyawan jadi satu baris yang bisa dibuka)', () => {
+  const by = summarizeExpenses([
+    { category: 'Belanja', amount: 11436900 }, { category: 'Bayar Ayam', amount: 5011000 },
+    { category: 'Gaji mingguan', amount: 2908541 }, { category: 'Kasbon harian', amount: 411000 },
+    { category: 'Biaya', amount: 249500 }, { category: 'Operasional', amount: 54000 },
+  ]).byCategory;
+  const rows = groupExpenseCategories(by);
+
+  it('Gaji dan Kasbon digabung jadi satu baris dengan rincian per kategori', () => {
+    const g = rows.find(r => r.category === 'Gaji karyawan');
+    expect(g.total).toBe(3319541);
+    expect(g.count).toBe(2);
+    expect(g.children.map(c => [c.category, c.total])).toEqual([['Gaji mingguan', 2908541], ['Kasbon harian', 411000]]);
+  });
+  it('kategori lain tetap satu baris sendiri dan urutan terbesar dulu', () => {
+    expect(rows.map(r => r.category)).toEqual(['Belanja', 'Bayar Ayam', 'Gaji karyawan', 'Biaya', 'Operasional']);
+    expect(rows.filter(r => r.category !== 'Gaji karyawan').every(r => !r.children)).toBe(true);
+  });
+  it('total semua baris sama dengan total semua kategori (tidak ada angka baru)', () => {
+    const sum = (a) => a.reduce((t, r) => t + r.total, 0);
+    expect(sum(rows)).toBe(sum(by));
+  });
+  it('tanpa pengeluaran karyawan: tidak ada baris Gaji karyawan; kosong = kosong', () => {
+    expect(groupExpenseCategories(summarizeExpenses([{ category: 'Belanja', amount: 5 }]).byCategory).map(r => r.category)).toEqual(['Belanja']);
+    expect(groupExpenseCategories([])).toEqual([]);
+  });
+  it('kategori "Gaji…" dicocokkan tanpa peduli huruf besar/kecil', () => {
+    const r = groupExpenseCategories(summarizeExpenses([{ category: 'GAJI Bulanan', amount: 10 }, { category: 'kasbon Ayam', amount: 5 }]).byCategory);
+    expect(r).toHaveLength(1);
+    expect(r[0].total).toBe(15);
   });
 });

@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderToString } from 'react-dom/server';
 
 // Yang diuji: tombol Income Statement di paling bawah Laporan (hanya yang berizin laporan.labaKotor) dan sheet-nya.
-const state = { canProfit: true, menuCount: 1, categories: ['Belanja', 'Sewa'], opname: null, waste: [] };
+const state = { canProfit: true, menuCount: 1, categories: ['Belanja', 'Sewa'], opname: null, waste: [], expenses: [{ category: 'Belanja', amount: 400 }] };
 vi.mock('../../context/AppContext', () => ({ useAppContext: () => ({ formatRupiah: (n) => `Rp ${n}` }) }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ can: (p) => (p === 'laporan.labaKotor' ? state.canProfit : false) }) }));
 vi.mock('../../hook/useReportData', () => ({
   useReportData: () => ({
     sales: [{ total: 1000, payment_method: 'Tunai', order_type: 'Takeaway', items: Array.from({ length: state.menuCount }, (_, i) => ({ menu_item_id: `m${i}`, name: `Menu ${i}`, qty: state.menuCount - i, price: 1000 })) }],
-    expenses: [{ category: 'Belanja', amount: 400 }],
+    expenses: state.expenses,
     categories: state.categories,
     loading: false, error: null, reload: () => {},
   }),
@@ -27,7 +27,7 @@ import LabaRugiTab from './LabaRugiTab';
 
 const render = (month = '2026-10') => renderToString(<LabaRugiTab range={{ fromDate: '2026-10-01', toDate: '2026-10-31' }} periodLabel="Oktober 2026" month={month} />);
 
-beforeEach(() => { state.canProfit = true; state.menuCount = 1; state.categories = ['Belanja', 'Sewa']; state.opname = null; state.waste = []; });
+beforeEach(() => { state.canProfit = true; state.menuCount = 1; state.categories = ['Belanja', 'Sewa']; state.opname = null; state.waste = []; state.expenses = [{ category: 'Belanja', amount: 400 }]; });
 
 describe('LabaRugiTab — tombol Income Statement', () => {
   it('owner: tombol ada, dan letaknya SETELAH Menu Terlaris (paling bawah)', () => {
@@ -79,5 +79,22 @@ describe('LabaRugiTab — stok opname dan waste masuk Income Statement', () => {
     expect(state.sheetProps.statement.hpp.pending).toEqual({ stokAwal: true, stokAkhir: true, waste: true });
     render(null);
     expect(state.sheetProps.monthly).toBe(false);
+  });
+});
+
+describe('LabaRugiTab — Pengeluaran per Kategori: Gaji karyawan jadi satu baris yang bisa dibuka', () => {
+  const text = (html) => html.replace(/<!-- -->/g, '');
+  it('Gaji + Kasbon digabung: satu baris Gaji karyawan (total + jumlah catatan), tertutup di awal', () => {
+    state.expenses = [{ category: 'Belanja', amount: 400 }, { category: 'Gaji mingguan', amount: 300 }, { category: 'Kasbon harian', amount: 50 }];
+    const html = text(render());
+    expect(html).toContain('data-testid="exp-gaji-toggle"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('Gaji karyawan');
+    expect(html).toContain('Rp 350');
+    expect(html).not.toContain('data-testid="exp-gaji-detail"');   // rincian baru tampil setelah diketuk
+    expect(html).not.toContain('Gaji mingguan');
+  });
+  it('tanpa pengeluaran karyawan: tidak ada baris Gaji karyawan', () => {
+    expect(render()).not.toContain('exp-gaji-toggle');
   });
 });

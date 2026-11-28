@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, ChevronDown } from 'lucide-react';
 import { Card, Button } from '../../components/ui';
 import { useAppContext } from '../../context/AppContext';
 import { useAuth } from '../../auth/AuthContext';
@@ -7,7 +7,7 @@ import { useReportData } from '../../hook/useReportData';
 import { useStatementStock } from '../../hook/useOpname';
 import { useWasteRange } from '../../hook/useWaste';
 import { sumWaste } from '../stock/wasteMath';
-import { summarizeSales, summarizeExpenses, topMenus, menuListView } from './reportsMath';
+import { summarizeSales, summarizeExpenses, groupExpenseCategories, topMenus, menuListView } from './reportsMath';
 import { buildIncomeStatement } from './incomeStatementMath';
 import IncomeStatementSheet from './IncomeStatementSheet';
 import ReportGate from './ReportGate';
@@ -34,11 +34,13 @@ export default function LabaRugiTab({ range, periodLabel = '', month = null }) {
   const { stock: opnameStock } = useStatementStock(month, canProfit && !!month);
   const { catatan: wasteCatatan } = useWasteRange({ fromDate: range?.fromDate, toDate: range?.toDate, enabled: canProfit });
   const [allMenus, setAllMenus] = useState(false);
+  const [wageOpen, setWageOpen] = useState(false);   // baris Gaji karyawan di Pengeluaran per Kategori: selalu mulai tertutup
 
   const summary = useMemo(() => summarizeSales(sales), [sales]);
   const soldMenus = useMemo(() => topMenus(sales, Infinity), [sales]);
   const menuView = menuListView(soldMenus, allMenus);
   const expSummary = useMemo(() => summarizeExpenses(expenses), [expenses]);
+  const expRows = useMemo(() => groupExpenseCategories(expSummary.byCategory), [expSummary]);
   const stock = useMemo(() => ({
     awal: opnameStock?.awal ?? null,
     akhir: opnameStock?.akhir ?? null,
@@ -64,8 +66,26 @@ export default function LabaRugiTab({ range, periodLabel = '', month = null }) {
 
       <Card className="space-y-1.5">
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Pengeluaran per Kategori</p>
-        {expSummary.byCategory.length === 0 ? <p className="text-xs text-slate-400">Belum ada data.</p> : expSummary.byCategory.map(c => (
-          <div key={c.category} className="flex justify-between text-sm"><span className="text-slate-600 dark:text-slate-300">{c.category} <span className="text-slate-400 text-xs">({c.count})</span></span><span className="font-bold text-slate-800 dark:text-slate-100">{formatRupiah(c.total)}</span></div>
+        {expRows.length === 0 ? <p className="text-xs text-slate-400">Belum ada data.</p> : expRows.map(c => c.children ? (
+          <div key={c.key} data-testid="exp-gaji-group">
+            <button type="button" onClick={() => setWageOpen(v => !v)} aria-expanded={wageOpen} data-testid="exp-gaji-toggle"
+              className="w-full flex justify-between items-center gap-2 text-sm text-left active:opacity-70">
+              <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300 min-w-0">
+                {c.category} <span className="text-slate-400 text-xs">({c.count})</span>
+                <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-300 ${wageOpen ? 'rotate-180' : ''}`} />
+              </span>
+              <span className="font-bold text-slate-800 dark:text-slate-100 shrink-0">{formatRupiah(c.total)}</span>
+            </button>
+            {wageOpen && (
+              <div className="mt-1.5 ml-5 pl-3 border-l border-slate-200 dark:border-slate-700 space-y-1.5" data-testid="exp-gaji-detail">
+                {c.children.map(k => (
+                  <div key={k.category} className="flex justify-between text-sm"><span className="text-slate-500 dark:text-slate-400">{k.category} <span className="text-slate-400 text-xs">({k.count})</span></span><span className="font-semibold text-slate-700 dark:text-slate-200">{formatRupiah(k.total)}</span></div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div key={c.key} className="flex justify-between text-sm"><span className="text-slate-600 dark:text-slate-300">{c.category} <span className="text-slate-400 text-xs">({c.count})</span></span><span className="font-bold text-slate-800 dark:text-slate-100">{formatRupiah(c.total)}</span></div>
         ))}
       </Card>
 

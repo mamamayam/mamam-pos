@@ -8,6 +8,7 @@
  *    dan sumber dananya (tunai / non-tunai): belanja, bayar ayam, kasbon, gaji, dll.
  *    Tidak ada kategori yang dikecualikan, dan HPP menu tidak ikut dihitung.
  */
+import { classifyExpense } from './incomeStatementMath';
 
 const num = (v) => Number(v) || 0;
 
@@ -194,6 +195,28 @@ export function menuListView(menus, expanded, limit = TOP_MENU_COUNT) {
 }
 
 // ── Ringkasan pengeluaran ─────────────────────────────────────────────
+/**
+ * Susunan kartu "Pengeluaran per Kategori" di Laporan (permintaan pemilik 28 Nov 2026): kategori pengeluaran karyawan ("Gaji…" dan "Kasbon…",
+ * aturan nama yang sama dengan Income Statement lewat `classifyExpense`) digabung jadi SATU baris "Gaji karyawan" (jumlah catatan + total)
+ * yang bisa dibuka, rincian per kategorinya di `children`. Kategori lain tetap satu baris sendiri. Urut terbesar dulu, jadi baris
+ * Gaji karyawan menyesuaikan nilainya. Total semua baris = total `byCategory` (tidak ada angka baru).
+ */
+export const WAGE_GROUP_LABEL = 'Gaji karyawan';
+export function groupExpenseCategories(byCategory) {
+  const rows = [];
+  const wage = { key: 'gaji-karyawan', category: WAGE_GROUP_LABEL, count: 0, total: 0, children: [] };
+  for (const c of byCategory) {
+    if (classifyExpense(c.category) === 'karyawan') {
+      wage.count += c.count; wage.total += c.total; wage.children.push(c);
+    } else rows.push({ key: String(c.category).toLowerCase(), ...c });
+  }
+  if (wage.children.length) {
+    wage.children.sort((a, b) => b.total - a.total || a.category.localeCompare(b.category));
+    rows.push(wage);
+  }
+  return rows.sort((a, b) => b.total - a.total || a.category.localeCompare(b.category));
+}
+
 /**
  * Total semua pengeluaran + rincian per kategori (terbesar dulu). Kategori
  * dicocokkan tanpa peduli huruf besar/kecil & spasi; kategori kosong = 'Lainnya'.

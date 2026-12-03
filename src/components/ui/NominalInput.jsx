@@ -12,6 +12,18 @@ const getActive = () => activeId;
 const setActive = (id) => { if (activeId === id) return; activeId = id; subs.forEach((fn) => fn()); };
 
 /**
+ * Isi tombol kolom nominal. Kolom ini memakai keypad (bukan <input>), jadi tidak punya kursor sendiri: selama keypad terbuka (`caret`)
+ * kursor kedip digambar di sini, di depan placeholder kalau masih kosong dan di belakang angka kalau sudah terisi, seperti kolom teks biasa.
+ * Dipisah dari NominalInput supaya bisa dites tanpa membuka keypad.
+ */
+export function NominalValue({ digits, placeholder = '0', suffix = '', caret = false }) {
+  const cursor = caret ? <span aria-hidden="true" data-testid="nominal-caret" className="nominal-caret bg-accent-500" /> : null;
+  return digits === ''
+    ? <>{cursor}<span className="text-slate-300 dark:text-slate-600">{placeholder}</span></>
+    : <>{`${formatGrouped(parseNominal(digits))}${suffix}`}{cursor}</>;
+}
+
+/**
  * NominalInput — field angka yang membuka keypad khusus (bukan keyboard HP).
  * Pengganti drop-in untuk <Input type="number">: props & kontrak onChange sama,
  * jadi handler di pemanggil tidak perlu diubah.
@@ -65,9 +77,7 @@ export default function NominalInput({
   const digits = toDigits(value);
   const lead = icon ?? (prefix ? <span className="font-bold">{prefix}</span> : null);
 
-  const shown = digits === ''
-    ? <span className="text-slate-300 dark:text-slate-600">{placeholder}</span>
-    : `${formatGrouped(parseNominal(digits))}${suffix}`;
+  const shown = <NominalValue digits={digits} placeholder={placeholder} suffix={suffix} caret={open} />;
 
   const sheet = open && (
     <NominalKeypadSheet
@@ -93,6 +103,7 @@ export default function NominalInput({
           type="button"
           disabled={disabled}
           aria-haspopup="dialog"
+          aria-expanded={open}
           onClick={() => { if (!readOnly) setOpen(true); }}
           className={className}
           {...rest}
@@ -117,12 +128,13 @@ export default function NominalInput({
           type="button"
           disabled={disabled}
           aria-haspopup="dialog"
+          aria-expanded={open}
           onClick={() => { if (!readOnly) setOpen(true); }}
           className={`
             ${base(variant)}
             text-left truncate cursor-pointer
             ${lead ? 'pl-9' : ''}
-            ${error ? ERROR_BORDER : ''}
+            ${error ? ERROR_BORDER : open ? 'border-accent-500 ring-2 ring-accent-500/20' : ''}
             ${className}
           `}
           {...rest}

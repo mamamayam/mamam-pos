@@ -167,6 +167,23 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .nominal-sheet-up { animation: none; }
 }
+/* Kursor kedip di kolom nominal yang sedang diisi lewat keypad (bukan <input>, jadi tidak punya kursor sendiri; NominalInput.jsx). */
+@keyframes nominal-caret-blink {
+  0%, 49%   { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.nominal-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  margin: 0 1px;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  animation: nominal-caret-blink 1.06s step-end infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nominal-caret { animation: none; }
+}
 /* Keypad terbuka: matikan blur di lapisan belakangnya (lihat NominalOverlay.jsx). */
 html.nominal-open * {
   -webkit-backdrop-filter: none !important;

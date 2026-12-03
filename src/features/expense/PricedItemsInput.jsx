@@ -89,7 +89,7 @@ export default function PricedItemsInput({ value, onChange, placeholder = 'Opsio
               placeholder="Harga"
               aria-label={`Harga poin ${i + 1}`}
               data-testid="priced-price"
-              className="w-full h-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-7 pr-2 text-right truncate text-[13.5px] font-bold tabular-nums text-slate-800 dark:text-slate-100 outline-none focus-visible:border-accent-500 focus-visible:ring-2 focus-visible:ring-accent-500/20"
+              className="w-full h-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-7 pr-2 text-right truncate text-[13.5px] font-bold tabular-nums text-slate-800 dark:text-slate-100 outline-none focus-visible:border-accent-500 focus-visible:ring-2 focus-visible:ring-accent-500/20 aria-expanded:border-accent-500 aria-expanded:ring-2 aria-expanded:ring-accent-500/20 transition-all duration-300"
             />
           </div>
           {rows.length > 1 && (

@@ -7,7 +7,9 @@ import { useAppSettings } from '../../hook/useAppSettings';
 import { useEmployeePins } from '../../hook/useEmployeePins';
 import PinPad from '../../auth/PinPad';
 import { EMPLOYEE_ATTEMPT_RULES, readAttempts, recordAttempt, isLocked, secondsLeft, attemptsLeft } from '../../auth/authLogic';
-import { weekPeriodForDate, shiftWeek, monthPeriod, formatIsoDate } from './payrollEngine';
+import { weekPeriodForPayday, monthPeriod, formatIsoDate } from './payrollEngine';
+import { paydayOf, shiftIsoDays } from './payday';
+import { useEmployeeData } from '../../hook/useEmployeeData';
 import { toLocalDateString } from '../../utils/formatters';
 import PayrollReport from './PayrollReport';
 import DailyDetailSheet from './DailyDetailSheet';
@@ -142,8 +144,12 @@ function MySalary({ employee, minutes, onLock }) {
   const [anchor, setAnchor] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [daysOpen, setDaysOpen] = useState(false);   // sheet Rincian Harian
-  const period = useMemo(() => (mode === 'minggu' ? weekPeriodForDate(anchor) : monthPeriod(month)), [mode, anchor, month]);
-  const { loading, error, status, attendance, results, prepared, reload, isLocked: periodClosed } = usePayrollData({ period });
+  // Hari gajian karyawan ini (permintaan pemilik 7 Des 2026): periode mingguan mengikutinya, bukan selalu Jumat–Kamis.
+  const { employees: allEmployees, loading: empLoading } = useEmployeeData();
+  const myPayday = paydayOf(allEmployees.find((e) => e.id === employee.id));
+  const period = useMemo(() => (mode === 'minggu' ? weekPeriodForPayday(anchor, myPayday) : monthPeriod(month)), [mode, anchor, month, myPayday]);
+  const { loading: dataLoading, error, status, attendance, results, prepared, reload, isLocked: periodClosed } = usePayrollData({ period, payday: mode === 'minggu' ? myPayday : undefined });
+  const loading = dataLoading || empLoading;
 
   // Kunci lagi otomatis kalau tidak disentuh selama `minutes` menit.
   const lastTouch = useRef(Date.now());
@@ -153,12 +159,14 @@ function MySalary({ employee, minutes, onLock }) {
     return () => clearInterval(id);
   }, [minutes, onLock]);
 
-  const goPrev = () => (mode === 'minggu' ? setAnchor(shiftWeek(period, -7).start) : setMonth(shiftMonth(month, -1)));
-  const goNext = () => (mode === 'minggu' ? setAnchor(shiftWeek(period, 7).start) : setMonth(shiftMonth(month, 1)));
+  const goPrev = () => (mode === 'minggu' ? setAnchor(shiftIsoDays(anchor, -7)) : setMonth(shiftMonth(month, -1)));
+  const goNext = () => (mode === 'minggu' ? setAnchor(shiftIsoDays(anchor, 7)) : setMonth(shiftMonth(month, 1)));
   const goToday = () => { setAnchor(today); setMonth(today.slice(0, 7)); };
   const label = mode === 'minggu' ? `${fmtDay(period.start)} – ${fmtDayYear(period.end)}` : `${MON_FULL[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
   const mine = results.find((r) => r.employee.id === employee.id) || null;
+  const minePeriod = mine?.period || period;   // minggu peralihan: periode yang benar-benar dihitung (lebih pendek)
+  const mineLabel = mode === 'minggu' && minePeriod.start !== period.start ? `${fmtDay(minePeriod.start)} – ${fmtDayYear(minePeriod.end)}` : label;
   const ready = status === 'ready' || status === 'closed';
 
   return (
@@ -198,7 +206,7 @@ function MySalary({ employee, minutes, onLock }) {
 
         {ready && mine && (() => {
           const report = buildPayrollReport(mine.payroll, {
-            formatRupiah, withOpening: !!period.monthKey, periodDays: daysInPeriod(period),
+            formatRupiah, withOpening: !!period.monthKey, periodDays: daysInPeriod(minePeriod),
             clocks: buildClocks(prepared?.logs || [], employee.id),
           });
           return (
@@ -216,7 +224,7 @@ function MySalary({ employee, minutes, onLock }) {
                 />
               </Card>
               <DailyDetailSheet isOpen={daysOpen} onClose={() => setDaysOpen(false)} readOnly isLocked={periodClosed}
-                subtitle={`${employee.name} · ${label}`} report={report} />
+                subtitle={`${employee.name} · ${mineLabel}`} report={report} />
 
               {mine.needsClarification.length > 0 && (
                 <p className="text-xs font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 rounded-xl p-3">{mine.needsClarification.length} hari belum dibayar karena absennya perlu diklarifikasi owner ({mine.needsClarification.map((d) => fmtDay(d.date)).join(', ')}).</p>

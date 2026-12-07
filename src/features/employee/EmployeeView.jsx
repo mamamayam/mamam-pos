@@ -8,6 +8,8 @@ import { applySort } from '../../utils/sortUtils';
 import { toLocalDateString } from '../../utils/formatters';
 import useDirty from '../../hook/useDirty';
 import WorkScheduleFields from './WorkScheduleFields';
+import PaydayField from './PaydayField';
+import { DEFAULT_PAYDAY, normalizePayday, DAY_NAME } from '../payroll/payday';
 import { scheduleToForm, summarizeSchedule } from '../payroll/workSchedule';
 import { showToast } from '../../lib/toast';
 import {
@@ -33,6 +35,7 @@ const emptyForm = () => ({
   id: '', externalId: '', name: '', phone: '', address: '',
   hourlyRate: 0, fullTimeBonus: 0, overtimeRate30: OVERTIME_RATE_PER_30MIN,
   startDate: toLocalDateString(), status: 'aktif', resignDate: '', role: 'kasir',
+  payday: DEFAULT_PAYDAY,           // hari gajian: bawaan Jumat (permintaan pemilik 7 Des 2026)
   schedule: scheduleToForm(null),   // jam kerja: bawaan Full Time 09.00-19.00 setiap hari (permintaan pemilik 27 Nov 2026)
 });
 
@@ -174,7 +177,7 @@ export default function EmployeeView() {
                         className={`px-2.5 py-1.5 rounded-full text-xs font-bold active:scale-95 transition-all ${STATUS_PILL[statusInfo(emp.status).badgeVariant]}`}>
                         {EMPLOYEE_STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </Select>
-                      <IconButton variant="edit" ghost title="Edit Karyawan" onClick={() => { setForm({ ...emptyForm(), ...emp, schedule: scheduleToForm(emp.schedule) }); setIsEditing(true); }}><Edit3 className="w-4 h-4" /></IconButton>
+                      <IconButton variant="edit" ghost title="Edit Karyawan" onClick={() => { setForm({ ...emptyForm(), ...emp, schedule: scheduleToForm(emp.schedule), payday: normalizePayday(emp.payday), savedPayday: normalizePayday(emp.payday) }); setIsEditing(true); }}><Edit3 className="w-4 h-4" /></IconButton>
                     </div>
                     )}
                   </div>
@@ -186,6 +189,12 @@ export default function EmployeeView() {
                         <span className="font-bold text-slate-700 dark:text-slate-200 text-right">{r.days} · {r.hours}</span>
                       </div>
                     ))}
+                  </div>
+                  )}
+                  {normalizePayday(emp.payday) !== DEFAULT_PAYDAY && (
+                  <div className="flex items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 pt-3 mb-3 text-sm" data-testid="kartu-gajian">
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400">Gajian</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-200">Tiap {DAY_NAME[normalizePayday(emp.payday)]}</span>
                   </div>
                   )}
                   {canWage && (
@@ -225,6 +234,7 @@ export default function EmployeeView() {
             <NominalInput label="Tarif Lembur per 30 Menit (Rp)" variant="muted"
               value={form.overtimeRate30 ?? OVERTIME_RATE_PER_30MIN} onChange={e => setForm({ ...form, overtimeRate30: e.target.value ? Number(e.target.value) : '' })} />
             <WorkScheduleFields value={form.schedule || scheduleToForm(null)} onChange={schedule => setForm({ ...form, schedule })} />
+            <PaydayField value={form.payday} onChange={payday => setForm({ ...form, payday })} changed={!!form.id && form.savedPayday !== undefined && normalizePayday(form.payday) !== form.savedPayday} />
             <Input type="date" label="Mulai Kerja" variant="muted" value={form.startDate || ''} onChange={e => setForm({ ...form, startDate: e.target.value })} />
           </div>
           <Button variant="primary" size="full" onClick={handleSave} disabled={busy}>{busy ? 'Menyimpan...' : 'Simpan Data Karyawan'}</Button>

@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { parseBackupEmployees } from '../features/employee/backupImport';
 import { OVERTIME_RATE_PER_30MIN } from '../features/employee/employeeOptions';
 import { normalizeSchedule, scheduleFromForm, scheduleToDb, validateSchedule } from '../features/payroll/workSchedule';
+import { normalizePayday, DEFAULT_PAYDAY } from '../features/payroll/payday';
 
 /**
  * useEmployeeData — layer data Karyawan, ONLINE-FIRST.
@@ -18,8 +19,10 @@ import { normalizeSchedule, scheduleFromForm, scheduleToDb, validateSchedule } f
  */
 
 export const SCHEDULE_MIGRATION_HINT = 'Jam kerja butuh migrasi baru: jalankan supabase/migrations/025_jadwal_kerja.sql di SQL Editor dulu.';
+export const PAYDAY_MIGRATION_HINT = 'Hari gajian butuh migrasi baru: jalankan supabase/migrations/026_hari_gajian.sql di SQL Editor dulu.';
 const fail = (error, aksi) => {
   if (/work_schedule/i.test(error.message || '')) throw new Error(SCHEDULE_MIGRATION_HINT);
+  if (/payday/i.test(error.message || '')) throw new Error(PAYDAY_MIGRATION_HINT);
   throw new Error(`${aksi}: ${error.message}`);
 };
 const day = (v) => (v ? String(v).slice(0, 10) : '');
@@ -33,6 +36,8 @@ const toUi = (e) => ({
   startDate: day(e.start_date), resignDate: day(e.resign_date),
   schedule: normalizeSchedule(e.work_schedule),   // jam kerja (migrasi 025); kosong = Full Time 09.00-19.00 setiap hari
   hasSchedule: e.work_schedule != null,
+  payday: normalizePayday(e.payday),   // hari gajian (migrasi 026); kosong = Jumat
+  hasPayday: e.payday != null,
 });
 
 export function useEmployeeData() {
@@ -73,6 +78,12 @@ export function useEmployeeData() {
     if (scheduleForm) {
       const dbValue = scheduleToDb(scheduleForm);
       if (dbValue !== null || f.hasSchedule) row.work_schedule = dbValue;
+    }
+    // Hari gajian: sama seperti jam kerja, hanya dikirim bila bukan Jumat (atau karyawan ini sebelumnya sudah punya), supaya karyawan biasa
+    // tetap bisa disimpan walau migrasi 026 belum dijalankan.
+    if (f.payday !== undefined && f.payday !== null) {
+      const payday = normalizePayday(f.payday);
+      if (payday !== DEFAULT_PAYDAY || f.hasPayday) row.payday = payday === DEFAULT_PAYDAY ? null : payday;
     }
     if (f.id) {
       const { error: e } = await supabase.from('employees').update({ ...row, updated_at: new Date().toISOString() }).eq('id', f.id);

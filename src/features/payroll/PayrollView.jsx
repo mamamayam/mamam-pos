@@ -4,7 +4,10 @@ import { Card, Button, Badge, Modal, EmptyState, PillTabs } from '../../componen
 import { useAppContext } from '../../context/AppContext';
 import { usePayrollData } from '../../hook/usePayrollData';
 import PeriodNav from '../../components/PeriodNav';
-import { weekPeriodForDate, shiftWeek, monthPeriod, parseIsoDate, formatIsoDate } from './payrollEngine';
+import { weekPeriodForPayday, monthPeriod, formatIsoDate } from './payrollEngine';
+import { DAY_NAME, DAY_SHORT, groupsForAnchor, referencePayday, paydayOf, payDateOf, shiftIsoDays } from './payday';
+import { useEmployeeData } from '../../hook/useEmployeeData';
+import { isOnDuty } from '../employee/employeeOptions';
 import { toLocalDateString } from '../../utils/formatters';
 import AttendanceEditSheet from '../attendance/AttendanceEditSheet';
 import { summarizeDay } from '../attendance/dayRules';
@@ -36,25 +39,88 @@ const shiftMonth = (key, delta) => {
   return formatIsoDate(d).slice(0, 7);
 };
 
-/**
- * Penggajian. Owner: semua karyawan + edit. Staf: layar PIN karyawan, lalu hanya
- * gaji sendiri (MyPayroll). Izin 'penggajian.semua' yang menentukan.
- */
 export default function PayrollView() {
   const { can } = useAuth();
   return can('penggajian.semua') ? <OwnerPayroll /> : <MyPayroll />;
 }
 
+/**
+ * Penggajian owner: navigasi periode di atas, lalu satu `PayrollGroup` per hari gajian (mingguan) atau satu untuk semua (bulanan).
+ * Hari gajian per karyawan (permintaan pemilik 7 Des 2026; `payday.js`): navigasi `‹ ›` menggeser SEMUA kelompok per minggu; label di
+ * navigasi mengikuti hari gajian yang paling banyak dipakai (semua Jumat = tampilan lama, tanpa judul kelompok).
+ */
 function OwnerPayroll() {
-  const { formatRupiah, triggerAlert, triggerConfirm } = useAppContext();
-
   const today = toLocalDateString();
+  const { employees, loading: empLoading } = useEmployeeData();
   const [mode, setMode] = useState('minggu');
   const [anchor, setAnchor] = useState(today);          // tanggal di dalam minggu yang dilihat
   const [month, setMonth] = useState(today.slice(0, 7));
-  const period = useMemo(() => (mode === 'minggu' ? weekPeriodForDate(anchor) : monthPeriod(month)), [mode, anchor, month]);
 
-  const data = usePayrollData({ period });
+  const refPayday = useMemo(() => referencePayday(employees.filter(isOnDuty).map(paydayOf)), [employees]);
+  const groups = useMemo(
+    () => (mode === 'minggu' ? groupsForAnchor(anchor, employees.map(paydayOf)) : [{ payday: null, period: monthPeriod(month) }]),
+    [mode, anchor, month, employees],
+  );
+  const period = useMemo(() => (mode === 'minggu' ? weekPeriodForPayday(anchor, refPayday) : monthPeriod(month)), [mode, anchor, month, refPayday]);
+
+  const goPrev = () => (mode === 'minggu' ? setAnchor(shiftIsoDays(anchor, -7)) : setMonth(shiftMonth(month, -1)));
+  const goNext = () => (mode === 'minggu' ? setAnchor(shiftIsoDays(anchor, 7)) : setMonth(shiftMonth(month, 1)));
+  const goToday = () => { setAnchor(today); setMonth(today.slice(0, 7)); };
+  const label = mode === 'minggu'
+    ? `${fmtDay(period.start)} – ${fmtDayYear(period.end)}`
+    : `${MON_FULL[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+
+  // Pilihan periode (sheet): minggu = 26 minggu ke belakang + 1 ke depan; bulan = 24 bulan ke belakang + 1 ke depan. Terbaru di atas.
+  const isCurrentPeriod = mode === 'minggu' ? (today >= period.start && today <= period.end) : month === today.slice(0, 7);
+  const periodOptions = (() => {
+    if (mode === 'minggu') {
+      return Array.from({ length: 28 }, (_, i) => 1 - i).map((n) => {
+        const w = weekPeriodForPayday(shiftIsoDays(today, n * 7), refPayday);
+        return { value: w.start, label: `${fmtDay(w.start)} – ${fmtDayYear(w.end)}`, tag: n === 0 ? 'Minggu ini' : undefined };
+      });
+    }
+    const curKey = today.slice(0, 7);
+    return Array.from({ length: 26 }, (_, i) => 1 - i).map((n) => {
+      const key = shiftMonth(curKey, n);
+      return { value: key, label: `${MON_FULL[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`, tag: n === 0 ? 'Bulan ini' : undefined };
+    });
+  })();
+
+  return (
+    <div className="p-4 md:p-6 bg-slate-50 dark:bg-slate-950 flex-1 flex flex-col h-full overflow-y-auto animate-in fade-in slide-in-from-bottom-4 duration-300 ease-out">
+      <div className="max-w-3xl w-full space-y-4 pb-10">
+        <Card className="space-y-3">
+          <PillTabs value={mode} onChange={setMode} options={[{ value: 'minggu', label: 'Mingguan' }, { value: 'bulan', label: 'Bulanan' }]} />
+          <PeriodNav
+            label={label} labelTestId="period-label"
+            onPrev={goPrev} onNext={goNext} onToday={goToday} isCurrent={isCurrentPeriod}
+            todayLabel={mode === 'minggu' ? 'Ke minggu ini' : 'Ke bulan ini'}
+            picker={{
+              type: 'list', title: mode === 'minggu' ? 'Pilih Minggu' : 'Pilih Bulan',
+              value: mode === 'minggu' ? period.start : month,
+              onChange: mode === 'minggu' ? setAnchor : setMonth,
+              options: periodOptions,
+            }}
+          />
+        </Card>
+
+        {mode === 'minggu' && empLoading
+          ? <div className="text-center text-sm text-slate-400 dark:text-slate-500 py-10">Memuat gaji...</div>
+          : groups.map((g) => <PayrollGroup key={`${mode}-${g.payday}`} period={g.period} payday={g.payday} grouped={groups.length > 1} />)}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Satu kelompok gajian (karyawan dengan hari gajian yang sama) atau, di mode bulanan, semua karyawan. Punya periode, daftar, total, dan
+ * Tutup Periode sendiri. `grouped` = layar punya lebih dari satu kelompok (judul "Gajian <hari>" tampil; kelompok kosong disembunyikan).
+ * Karyawan yang sedang dalam minggu peralihan (ganti hari gajian) punya `r.period` yang lebih pendek dari periode kelompok.
+ */
+function PayrollGroup({ period, payday, grouped }) {
+  const { formatRupiah, triggerAlert, triggerConfirm } = useAppContext();
+
+  const data = usePayrollData({ period, payday: payday ?? undefined });
   const { loading, error, attendance, status, isLocked, closing, closeBlockers, results, totals } = data;
 
   const [selectedId, setSelectedId] = useState(null);
@@ -72,31 +138,12 @@ function OwnerPayroll() {
     finally { setBusy(false); }
   };
 
-  const goPrev = () => (mode === 'minggu' ? setAnchor(shiftWeek(period, -7).start) : setMonth(shiftMonth(month, -1)));
-  const goNext = () => (mode === 'minggu' ? setAnchor(shiftWeek(period, 7).start) : setMonth(shiftMonth(month, 1)));
-  const goToday = () => { setAnchor(today); setMonth(today.slice(0, 7)); };
-  const label = mode === 'minggu'
-    ? `${fmtDay(period.start)} – ${fmtDayYear(period.end)}`
-    : `${MON_FULL[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
-
-  // Pilihan periode (sheet): minggu = 26 minggu ke belakang + 1 ke depan; bulan = 24 bulan ke belakang + 1 ke depan. Terbaru di atas.
-  const isCurrentPeriod = mode === 'minggu' ? (today >= period.start && today <= period.end) : month === today.slice(0, 7);
-  const periodOptions = (() => {
-    if (mode === 'minggu') {
-      const cur = weekPeriodForDate(today);
-      return Array.from({ length: 28 }, (_, i) => 1 - i).map((n) => {
-        const w = shiftWeek(cur, n * 7);
-        return { value: w.start, label: `${fmtDay(w.start)} – ${fmtDayYear(w.end)}`, tag: n === 0 ? 'Minggu ini' : undefined };
-      });
-    }
-    const curKey = today.slice(0, 7);
-    return Array.from({ length: 26 }, (_, i) => 1 - i).map((n) => {
-      const key = shiftMonth(curKey, n);
-      return { value: key, label: `${MON_FULL[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`, tag: n === 0 ? 'Bulan ini' : undefined };
-    });
-  })();
+  const labelOf = (pr) => (pr.monthKey ? `${MON_FULL[Number(pr.monthKey.slice(5, 7)) - 1]} ${pr.monthKey.slice(0, 4)}` : `${fmtDay(pr.start)} – ${fmtDayYear(pr.end)}`);
+  const label = labelOf(period);
+  const closeName = grouped ? `gajian ${DAY_NAME[payday]} ${label}` : label;   // nama periode di konfirmasi tutup/buka kembali
 
   const selected = results.find(r => r.employee.id === selectedId) || null;
+  const selLabel = selected?.period ? labelOf(selected.period) : label;   // minggu peralihan: periode karyawan yang dipilih
   // Penanda per hari: ada log otomatis (pulang/libur) atau hasil koreksi owner.
   const hasPulang = (employeeId, date) => (data.prepared?.logs || []).some(l => l.employeeId === employeeId && l.date === date && l.type === 'pulang');
   const dayFlags = (employeeId, date) => {
@@ -116,7 +163,7 @@ function OwnerPayroll() {
   // Susunan laporan satu karyawan; Saldo awal hanya ada di periode bulanan. Jam masuk/pulang dibaca dari log absensi
   // (periode tertutup tidak membaca absensi lagi, jadi jam tidak tampil).
   const reportOf = (r) => buildPayrollReport(r.payroll, {
-    formatRupiah, withOpening: !!period.monthKey, periodDays: daysInPeriod(period),
+    formatRupiah, withOpening: !!period.monthKey, periodDays: daysInPeriod(r.period || period),
     clocks: buildClocks(data.prepared?.logs || [], r.employee.id),
   });
 
@@ -133,9 +180,9 @@ function OwnerPayroll() {
   const handleSharePdf = async ({ withDays, withAttachment }) => {
     try {
       const report = reportOf(selected);
-      const bytes = buildPayslipPdf({ employeeName: selected.employee.name, role: selected.employee.role, periodLabel: label, rates: selected.rates, report, withDays, withAttachment, formatRupiah });
+      const bytes = buildPayslipPdf({ employeeName: selected.employee.name, role: selected.employee.role, periodLabel: selLabel, rates: selected.rates, report, withDays, withAttachment, formatRupiah });
       const safeName = selected.employee.name.replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '') || 'karyawan';
-      const result = await shareOrDownloadFile(bytes, `Slip-Gaji-${safeName}-${period.monthKey || period.start}.pdf`, { title: `Slip Gaji ${selected.employee.name} ${label}` });
+      const result = await shareOrDownloadFile(bytes, `Slip-Gaji-${safeName}-${period.monthKey || period.start}.pdf`, { title: `Slip Gaji ${selected.employee.name} ${selLabel}` });
       if (result === 'downloaded') triggerAlert('PDF tersimpan di perangkat ini (menu share tidak tersedia).');
       return result;
     } catch (e) {
@@ -150,32 +197,29 @@ function OwnerPayroll() {
   });
 
   const handleClose = () => {
-    triggerConfirm(`Tutup periode ${label}? Angka gaji ${results.length} karyawan (total ${formatRupiah(totals.net)}) dibekukan: perubahan upah atau absensi setelah ini tidak mengubahnya, dan tambahan/potongan di periode ini jadi terkunci. Bisa dibuka kembali kalau perlu koreksi.`,
+    triggerConfirm(`Tutup periode ${closeName}? Angka gaji ${results.length} karyawan (total ${formatRupiah(totals.net)}) dibekukan: perubahan upah atau absensi setelah ini tidak mengubahnya, dan tambahan/potongan di periode ini jadi terkunci. Bisa dibuka kembali kalau perlu koreksi.`,
       () => run(async () => { await data.closePeriod(); triggerAlert('Periode ditutup. Angka gaji sudah dibekukan.'); }));
   };
   const handleReopen = () => {
-    triggerConfirm(`Buka kembali periode ${label}? Angka beku dihapus dan gaji dihitung ulang dari data terbaru (tarif karyawan sekarang). Pakai ini hanya untuk koreksi.`,
+    triggerConfirm(`Buka kembali periode ${closeName}? Angka beku dihapus dan gaji dihitung ulang dari data terbaru (tarif karyawan sekarang). Pakai ini hanya untuk koreksi.`,
       () => run(async () => { setSelectedId(null); await data.reopenPeriod(); }));
   };
 
-  return (
-    <div className="p-4 md:p-6 bg-slate-50 dark:bg-slate-950 flex-1 flex flex-col h-full overflow-y-auto animate-in fade-in slide-in-from-bottom-4 duration-300 ease-out">
-      <div className="max-w-3xl w-full space-y-4 pb-10">
+  // Kelompok gajian yang kosong disembunyikan (hanya kalau layar punya lebih dari satu kelompok).
+  if (grouped && !loading && !error && status !== 'loading' && results.length === 0) return null;
 
-        <Card className="space-y-3">
-          <PillTabs value={mode} onChange={setMode} options={[{ value: 'minggu', label: 'Mingguan' }, { value: 'bulan', label: 'Bulanan' }]} />
-          <PeriodNav
-            label={label} labelTestId="period-label"
-            onPrev={goPrev} onNext={goNext} onToday={goToday} isCurrent={isCurrentPeriod}
-            todayLabel={mode === 'minggu' ? 'Ke minggu ini' : 'Ke bulan ini'}
-            picker={{
-              type: 'list', title: mode === 'minggu' ? 'Pilih Minggu' : 'Pilih Bulan',
-              value: mode === 'minggu' ? period.start : month,
-              onChange: mode === 'minggu' ? setAnchor : setMonth,
-              options: periodOptions,
-            }}
-          />
-        </Card>
+  return (
+    <div className="space-y-4" data-testid={grouped ? `grup-${payday}` : undefined}>
+      <div className="space-y-4">
+        {grouped && (
+          <div className="flex items-end justify-between gap-3 px-1" data-testid="grup-header">
+            <div className="min-w-0">
+              <p className="font-heading font-bold text-sm text-slate-800 dark:text-slate-100">Gajian {DAY_NAME[payday]}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{label} · dibayar {DAY_SHORT[payday]} {fmtDay(payDateOf(period))}</p>
+            </div>
+            {totals && <p className="font-heading font-bold text-sm shrink-0 text-accent-600 dark:text-accent-400" data-testid="grup-total">{formatRupiah(totals.net)}</p>}
+          </div>
+        )}
 
         {loading && <div className="text-center text-sm text-slate-400 dark:text-slate-500 py-10">Memuat gaji...</div>}
         {error && (
@@ -218,6 +262,7 @@ function OwnerPayroll() {
                         {a.liburDays > 0 && <Badge size="sm" variant="neutral">{a.liburDays} libur</Badge>}
                         <Badge size="sm" variant="info">{fmtHM(a.totalWorkedMinutes)}</Badge>
                         {a.overtimeBlocks30Min > 0 && <Badge size="sm" variant="warning">lembur {a.overtimeBlocks30Min} blok</Badge>}
+                        {r.period && r.period.start !== period.start && <Badge size="sm" variant="warning">peralihan · mulai {fmtDay(r.period.start)}</Badge>}
                         {r.needsClarification.length > 0 && <Badge size="sm" variant="danger">perlu klarifikasi</Badge>}
                       </div>
                     </div>
@@ -233,7 +278,7 @@ function OwnerPayroll() {
                 {closeBlockers.map((b, i) => <p key={i} className="text-xs text-slate-500 dark:text-slate-400">• {b}</p>)}
               </Card>
             ) : (
-              <Button size="full" icon={<Lock className="w-4 h-4" />} onClick={handleClose} disabled={busy}>Tutup Periode &amp; Bekukan Angka</Button>
+              <Button size="full" icon={<Lock className="w-4 h-4" />} onClick={handleClose} disabled={busy}>{grouped ? `Tutup Periode Gajian ${DAY_NAME[payday]}` : 'Tutup Periode & Bekukan Angka'}</Button>
             ))}
           </>
         )}
@@ -270,7 +315,7 @@ function OwnerPayroll() {
       {/* Sejajar dengan modal detail dan DITARUH SEBELUM sheet edit di bawah, supaya sheet edit muncul di atasnya. */}
       <DailyDetailSheet
         isOpen={!!selected && daysOpen} onClose={() => setDaysOpen(false)}
-        subtitle={selected ? `${selected.employee.name} · ${label}` : ''}
+        subtitle={selected ? `${selected.employee.name} · ${selLabel}` : ''}
         report={selected ? reportOf(selected) : null} isLocked={isLocked}
         dayFlags={(date) => (selected ? dayFlags(selected.employee.id, date) : {})}
         onEditDay={setEditDate} onEditDeduction={handleEditDeduction} onDeleteItem={handleDeleteItem}

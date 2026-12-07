@@ -38,6 +38,21 @@ Tes patokan: `payrollEngine.test.js` (nilainya sama dengan tes B; fixture dibuat
 - Rincian Harian memberi keterangan jam di baris upah bila beda dari bawaan (mis. "Part Time 17.00–21.00").
 - Web absensi (repo `mamam-absensi`) tidak berubah: hanya mencatat log. Sebelum migrasi 025 dijalankan, app tetap jalan; menyimpan jadwal khusus memberi petunjuk menjalankannya.
 
+## Hari gajian per karyawan (permintaan pemilik 7 Des 2026, migrasi 026)
+
+**Diubah di C (mamam-pos); B (mamam-kasir) belum disamakan.** Periode mingguan tidak lagi selalu Jumat–Kamis. Tiap karyawan punya hari gajian
+(`employees.payday`, 0 = Minggu ... 6 = Sabtu, kosong = Jumat; diisi di layar Karyawan > Hari Gajian; `payday.js`, dites). Periode = 7 hari mulai
+hari gajian sampai sehari sebelum hari gajian berikutnya (gajian Rabu = Rabu–Selasa, dibayar Rabu depannya). Aturan hitung gaji (upah, lembur, bonus) TIDAK berubah.
+
+- Layar Penggajian mingguan mengelompokkan karyawan per hari gajian: judul "Gajian <hari>", periode, tanggal dibayar, total, dan **Tutup Periode per kelompok**
+  (satu baris `payroll_closings` per periode, jadi tabel penutupan tidak berubah). Satu kelompok saja (semua Jumat) = tampilan lama tanpa judul kelompok.
+  Navigasi `‹ ›` menggeser semua kelompok per minggu; label navigasi mengikuti hari gajian yang paling banyak dipakai. Mode bulanan tidak mengenal hari gajian.
+- **Minggu peralihan (ganti hari gajian di tengah jalan)**: karyawan yang sudah masuk periode mingguan yang DITUTUP dan beririsan dengan periode barunya dihitung
+  mulai sehari setelah tutupan terakhir itu (`clipPeriod`, `closedUntilByEmployee`): periode jadi lebih pendek (atau seluruhnya dilewati kalau sudah tertutup), tanpa
+  hari ganda dan tanpa hari terlewat karena periode satu hari gajian saling menyambung. Kartunya diberi badge "peralihan · mulai <tanggal>".
+  Syarat: periode yang lama ditutup dulu (periode lama yang belum ditutup dan karyawannya sudah pindah kelompok tidak tampil di kelompok lamanya).
+- Gaji Saya (staf) memakai hari gajian karyawan itu sendiri.
+
 ## Beda dengan mamam-global (A), diukur pada skenario yang sama
 
 Karyawan 15.000/jam, lembur 5.000 per 30 menit, bonus FT 25.000. Angka = selisih B dikurangi A per hari.

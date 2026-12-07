@@ -75,15 +75,20 @@ export const rangePeriod = (start, end) => ({ start, end, isMonth: false, monthK
 
 export const periodContains = (period, iso) => iso >= period.start && iso <= period.end;
 
-/** Minggu gajian yang memuat tanggal itu: dihitung Jumat–Kamis (Jumat = hari ke-1). */
-export function weekPeriodForDate(dateIso) {
+/**
+ * Minggu gajian yang memuat tanggal itu untuk hari gajian tertentu (0 = Minggu ... 6 = Sabtu): 7 hari yang dimulai pada hari gajian
+ * dan berakhir sehari sebelum hari gajian berikutnya (gajian Rabu = Rabu–Selasa, dibayar Rabu depannya).
+ * Hari gajian bawaan = Jumat (Jumat–Kamis). Permintaan pemilik 7 Des 2026: hari gajian per karyawan (`payday.js`).
+ */
+export function weekPeriodForPayday(dateIso, payday) {
   const d = parseIsoDate(dateIso);
-  const dow = d.getUTCDay();                       // Minggu=0 ... Jumat=5
-  const daysSinceFriday = (dow - 5 + 7) % 7;
-  const friday = addDays(d, -daysSinceFriday);
-  const thursday = addDays(friday, 6);
-  return rangePeriod(formatIsoDate(friday), formatIsoDate(thursday));
+  const dow = d.getUTCDay();                       // Minggu=0 ... Sabtu=6
+  const start = addDays(d, -((dow - payday + 7) % 7));
+  return rangePeriod(formatIsoDate(start), formatIsoDate(addDays(start, 6)));
 }
+
+/** Minggu gajian bawaan (gajian Jumat): Jumat–Kamis. */
+export const weekPeriodForDate = (dateIso) => weekPeriodForPayday(dateIso, 5);
 
 /** Geser minggu gajian maju/mundur (biasanya +/-7 hari). */
 export const shiftWeek = (week, deltaDays) =>

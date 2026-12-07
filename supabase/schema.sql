@@ -1817,3 +1817,12 @@ grant execute on function putuskan_ubah_transaksi(uuid, boolean, text) to anon, 
 
 -- Migrasi 025: jam kerja per karyawan (lihat supabase/migrations/025_jadwal_kerja.sql)
 alter table public.employees add column if not exists work_schedule jsonb;
+
+-- 026 — Hari gajian per karyawan (0 = Minggu ... 6 = Sabtu; NULL = Jumat). Lihat migrations/026_hari_gajian.sql.
+alter table public.employees add column if not exists payday smallint;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'employees_payday_range') then
+    alter table public.employees add constraint employees_payday_range check (payday is null or payday between 0 and 6);
+  end if;
+end $$;

@@ -15,14 +15,15 @@ Pemilik repo: Mamam. Bahasa kerja: **Indonesia** (teks tampilan, komentar kode, 
 ## Cara kerja dengan pemilik (PENTING)
 
 Alur update (keputusan pemilik 17 Nov 2026; menggantikan alur lama "serahkan `.patch`, pemilik yang apply"). Pemilik memantau dari HP, jadi
-dua langkah verifikasinya: **(1) preview HTML, (2) push ke `main`**. Tanpa branch perantara dan tanpa file patch.
+pemilik melihat **preview HTML**, lalu perubahan di-push ke `main` (tanpa menunggu persetujuan bila aman, lihat langkah 3). Tanpa branch perantara dan tanpa file patch.
 
 1. **Kerjakan** di clone terbaru: `git fetch origin main` lalu mulai dari `origin/main` (pemilik dan Action versi sering menambah commit di sela-sela). `npm test` dan `npm run build` harus lolos.
 2. **Preview dulu**: untuk setiap update (tampilan MAUPUN logika yang terlihat di layar), langsung munculkan **preview HTML** yang bisa dilihat pemilik di HP (artifact; render komponen yang berubah dengan data contoh yang realistis, sebelum/sesudah bila membantu).
    Jangan menyuruh pemilik membuka branch atau menjalankan perintah apa pun. Perubahan yang tidak punya tampilan (refactor, tes, dokumen) cukup diringkas satu-dua kalimat, tanpa preview.
-3. **Tunggu persetujuan pemilik** atas preview itu ("oke", "gas", "push", atau permintaan revisi). Revisi = ulangi dari langkah 2.
-4. **Setelah disetujui, push langsung ke `main`** (fast-forward biasa, tanpa force). Pesan commit wajib berawalan Conventional Commit (lihat Versi otomatis). Jangan push ke `main` sebelum langkah 3, dan jangan membuat branch `claude/...` kecuali pemilik memintanya.
-   Setelah push, katakan singkat: hash commit, dan bahwa Action versi akan menambah commit `chore(release)` sehingga pemilik perlu `git pull` sebelum push sendiri berikutnya.
+3. **Tidak perlu menunggu persetujuan** (keputusan pemilik 8 Des 2026, menggantikan "tunggu persetujuan" sebelumnya): kalau perubahannya aman (`npm test` dan `npm run build` lolos, tidak merusak/menghapus data), preview tetap dimunculkan untuk perubahan yang terlihat di layar, tetapi langsung lanjut ke langkah 4 tanpa menunggu "oke". Pemilik yang meminta revisi setelahnya = commit perbaikan baru. **Tetap tanya dulu** hanya untuk hal yang tidak bisa dibatalkan atau bisa diputuskan dua arah (menghapus data, migrasi yang menjatuhkan kolom/tabel, mengubah aturan uang yang belum diminta).
+4. **Push langsung ke `main`** (fast-forward biasa, tanpa force); jangan membuat branch `claude/...` kecuali pemilik memintanya. Pesan commit wajib berawalan Conventional Commit (lihat Versi otomatis).
+   **Migrasi SQL ikut dijalankan agent** lewat tool Supabase ke project `mamam-kasir` (database POS) segera setelah push, selama migrasinya aman dan idempotent (tambah kolom/tabel/fungsi, `if not exists`); setelah itu cek hasilnya (mis. kolom ada). Jangan menyuruh pemilik menyalin SQL ke SQL Editor. Migrasi yang destruktif tetap ditanyakan dulu.
+   Setelah push, katakan singkat: hash commit, migrasi yang sudah dijalankan (kalau ada), dan bahwa Action versi akan menambah commit `chore(release)` sehingga pemilik perlu `git pull` sebelum push sendiri berikutnya.
 
 - Ambil keputusan yang masuk akal sendiri dan sebutkan asumsinya.
 - Kalau push ditolak (tidak ada akses, konflik, hook repo menolak), jangan memaksa: bilang apa yang terjadi dan serahkan `.patch` lewat chat sebagai cadangan.

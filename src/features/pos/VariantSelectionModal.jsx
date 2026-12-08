@@ -164,9 +164,12 @@ export default function VariantSelectionModal({ variantGroups, formatRupiah }) {
                 </button>
               </div>
             )}
-            <Button size="full" className="pointer-events-auto flex-1 min-w-0 !w-auto px-2 leading-tight" onClick={handleSave} disabled={!isSelectionValid}>
-              {editingCartItemId ? 'Simpan Perubahan Varian' : (isSelectionValid ? (qty > 1 ? `Tambah ${qty} ke Keranjang` : 'Tambah ke Keranjang') : 'Lengkapi Pilihan Wajib')}
-            </Button>
+            {/* Alas putih solid di belakang tombol: tombol nonaktif (Lengkapi Pilihan Wajib) semi-transparan, tanpa alas isi sheet tembus. */}
+            <div className="pointer-events-auto flex-1 min-w-0 flex bg-white dark:bg-slate-900 rounded-2xl">
+              <Button size="full" className="!w-full px-2 leading-tight" onClick={handleSave} disabled={!isSelectionValid}>
+                {editingCartItemId ? 'Simpan Perubahan Varian' : (isSelectionValid ? (qty > 1 ? `Tambah ${qty} ke Keranjang` : 'Tambah ke Keranjang') : 'Lengkapi Pilihan Wajib')}
+              </Button>
+            </div>
           </div>
         </div>
       </>

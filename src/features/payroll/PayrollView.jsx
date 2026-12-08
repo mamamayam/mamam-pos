@@ -4,8 +4,8 @@ import { Card, Button, Badge, Modal, EmptyState, PillTabs } from '../../componen
 import { useAppContext } from '../../context/AppContext';
 import { usePayrollData } from '../../hook/usePayrollData';
 import PeriodNav from '../../components/PeriodNav';
-import { weekPeriodForPayday, monthPeriod, formatIsoDate } from './payrollEngine';
-import { DAY_NAME, DAY_SHORT, groupsForAnchor, referencePayday, paydayOf, payDateOf, shiftIsoDays } from './payday';
+import { monthPeriod, formatIsoDate } from './payrollEngine';
+import { DAY_NAME, DAY_SHORT, paydayTabs, periodAtOffset, weekOffsetLabel, paydayOf, payDateOf } from './payday';
 import { useEmployeeData } from '../../hook/useEmployeeData';
 import { isOnDuty } from '../employee/employeeOptions';
 import { toLocalDateString } from '../../utils/formatters';
@@ -45,38 +45,42 @@ export default function PayrollView() {
 }
 
 /**
- * Penggajian owner: navigasi periode di atas, lalu satu `PayrollGroup` per hari gajian (mingguan) atau satu untuk semua (bulanan).
- * Hari gajian per karyawan (permintaan pemilik 7 Des 2026; `payday.js`): navigasi `‹ ›` menggeser SEMUA kelompok per minggu; label di
- * navigasi mengikuti hari gajian yang paling banyak dipakai (semua Jumat = tampilan lama, tanpa judul kelompok).
+ * Penggajian owner. Mingguan (permintaan pemilik 8 Des 2026, usulan A): tidak ada satu rentang tanggal global. Tiap hari gajian = satu tab
+ * ("Gajian Rabu", diurutkan dari yang paling dekat dibayar); navigasi `‹ ›` menggeser periode tab yang dipilih saja. Judul navigasi =
+ * hari DIBAYAR ("Dibayar Rab 9 Des"), rentang periode hanya keterangan kecil. Satu hari gajian saja = tanpa tab. Periode yang belum
+ * dimulai menampilkan pesan, bukan Rp 0. Bulanan tidak berubah (satu kelompok, semua karyawan).
  */
 function OwnerPayroll() {
   const today = toLocalDateString();
   const { employees, loading: empLoading } = useEmployeeData();
   const [mode, setMode] = useState('minggu');
-  const [anchor, setAnchor] = useState(today);          // tanggal di dalam minggu yang dilihat
+  const [selPayday, setSelPayday] = useState(null);     // tab yang dipilih (null = tab pertama)
+  const [offsets, setOffsets] = useState({});           // geseran minggu per hari gajian (0 = minggu ini)
   const [month, setMonth] = useState(today.slice(0, 7));
 
-  const refPayday = useMemo(() => referencePayday(employees.filter(isOnDuty).map(paydayOf)), [employees]);
-  const groups = useMemo(
-    () => (mode === 'minggu' ? groupsForAnchor(anchor, employees.map(paydayOf)) : [{ payday: null, period: monthPeriod(month) }]),
-    [mode, anchor, month, employees],
-  );
-  const period = useMemo(() => (mode === 'minggu' ? weekPeriodForPayday(anchor, refPayday) : monthPeriod(month)), [mode, anchor, month, refPayday]);
+  const tabs = useMemo(() => paydayTabs(today, employees.map(paydayOf)), [today, employees]);
+  const activePayday = tabs.includes(selPayday) ? selPayday : tabs[0];
+  const offset = offsets[activePayday] || 0;
+  const setOffset = (n) => setOffsets((o) => ({ ...o, [activePayday]: n }));
+  const weekPeriod = useMemo(() => periodAtOffset(today, activePayday, offset), [today, activePayday, offset]);
+  const dutyCount = (pd) => employees.filter((e) => isOnDuty(e) && paydayOf(e) === pd).length;
 
-  const goPrev = () => (mode === 'minggu' ? setAnchor(shiftIsoDays(anchor, -7)) : setMonth(shiftMonth(month, -1)));
-  const goNext = () => (mode === 'minggu' ? setAnchor(shiftIsoDays(anchor, 7)) : setMonth(shiftMonth(month, 1)));
-  const goToday = () => { setAnchor(today); setMonth(today.slice(0, 7)); };
-  const label = mode === 'minggu'
-    ? `${fmtDay(period.start)} – ${fmtDayYear(period.end)}`
+  const isWeek = mode === 'minggu';
+  const grouped = tabs.length > 1;
+  const goPrev = () => (isWeek ? setOffset(offset - 1) : setMonth(shiftMonth(month, -1)));
+  const goNext = () => (isWeek ? setOffset(offset + 1) : setMonth(shiftMonth(month, 1)));
+  const goToday = () => { if (isWeek) setOffset(0); else setMonth(today.slice(0, 7)); };
+  const label = isWeek
+    ? `Dibayar ${DAY_SHORT[activePayday]} ${fmtDay(payDateOf(weekPeriod))}`
     : `${MON_FULL[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+  const isCurrentPeriod = isWeek ? offset === 0 : month === today.slice(0, 7);
 
-  // Pilihan periode (sheet): minggu = 26 minggu ke belakang + 1 ke depan; bulan = 24 bulan ke belakang + 1 ke depan. Terbaru di atas.
-  const isCurrentPeriod = mode === 'minggu' ? (today >= period.start && today <= period.end) : month === today.slice(0, 7);
+  // Pilihan periode (sheet): minggu = 26 minggu ke belakang + 1 ke depan (untuk tab yang dipilih); bulan = 24 bulan ke belakang + 1 ke depan. Terbaru di atas.
   const periodOptions = (() => {
-    if (mode === 'minggu') {
+    if (isWeek) {
       return Array.from({ length: 28 }, (_, i) => 1 - i).map((n) => {
-        const w = weekPeriodForPayday(shiftIsoDays(today, n * 7), refPayday);
-        return { value: w.start, label: `${fmtDay(w.start)} – ${fmtDayYear(w.end)}`, tag: n === 0 ? 'Minggu ini' : undefined };
+        const w = periodAtOffset(today, activePayday, n);
+        return { value: n, label: `Dibayar ${fmtDay(payDateOf(w))} · ${fmtDay(w.start)} – ${fmtDay(w.end)}`, tag: n === 0 ? 'Minggu ini' : undefined };
       });
     }
     const curKey = today.slice(0, 7);
@@ -91,22 +95,48 @@ function OwnerPayroll() {
       <div className="max-w-3xl w-full space-y-4 pb-10">
         <Card className="space-y-3">
           <PillTabs value={mode} onChange={setMode} options={[{ value: 'minggu', label: 'Mingguan' }, { value: 'bulan', label: 'Bulanan' }]} />
+          {isWeek && grouped && (
+            <div role="tablist" className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-0.5" data-testid="grup-tabs">
+              {tabs.map((pd) => {
+                const on = pd === activePayday;
+                const pay = payDateOf(periodAtOffset(today, pd, offsets[pd] || 0));
+                const n = dutyCount(pd);
+                return (
+                  <button
+                    key={pd} role="tab" aria-selected={on} onClick={() => setSelPayday(pd)} data-testid={`grup-tab-${pd}`}
+                    className={`shrink-0 min-w-[7.5rem] text-left rounded-xl border px-3 py-2 transition-all active:scale-[0.98] ${on ? 'border-accent-500 bg-accent-50 dark:bg-accent-500/10 ring-2 ring-accent-500/20' : 'border-slate-200 dark:border-slate-700'}`}
+                  >
+                    <span className={`block font-heading font-bold text-sm ${on ? 'text-accent-600 dark:text-accent-400' : 'text-slate-700 dark:text-slate-200'}`}>Gajian {DAY_NAME[pd]}</span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">{DAY_SHORT[pd]} {fmtDay(pay)}{n > 0 ? ` · ${n} orang` : ''}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <PeriodNav
             label={label} labelTestId="period-label"
             onPrev={goPrev} onNext={goNext} onToday={goToday} isCurrent={isCurrentPeriod}
-            todayLabel={mode === 'minggu' ? 'Ke minggu ini' : 'Ke bulan ini'}
+            todayLabel={isWeek ? 'Ke minggu ini' : 'Ke bulan ini'}
             picker={{
-              type: 'list', title: mode === 'minggu' ? 'Pilih Minggu' : 'Pilih Bulan',
-              value: mode === 'minggu' ? period.start : month,
-              onChange: mode === 'minggu' ? setAnchor : setMonth,
+              type: 'list', title: isWeek ? 'Pilih Minggu' : 'Pilih Bulan',
+              value: isWeek ? offset : month,
+              onChange: isWeek ? setOffset : setMonth,
               options: periodOptions,
             }}
           />
+          {isWeek && (
+            <p className="text-xs text-center text-slate-500 dark:text-slate-400" data-testid="period-range">
+              Periode {fmtDay(weekPeriod.start)} – {fmtDayYear(weekPeriod.end)} · {weekOffsetLabel(offset)}
+            </p>
+          )}
         </Card>
 
-        {mode === 'minggu' && empLoading
+        {isWeek && empLoading
           ? <div className="text-center text-sm text-slate-400 dark:text-slate-500 py-10">Memuat gaji...</div>
-          : groups.map((g) => <PayrollGroup key={`${mode}-${g.payday}`} period={g.period} payday={g.payday} grouped={groups.length > 1} />)}
+          : isWeek && weekPeriod.start > today
+            ? <EmptyState icon={<Wallet className="w-12 h-12" />} title="Periode ini belum dimulai." />
+            : <PayrollGroup key={isWeek ? `minggu-${activePayday}-${weekPeriod.start}` : `bulan-${month}`}
+                period={isWeek ? weekPeriod : monthPeriod(month)} payday={isWeek ? activePayday : null} grouped={isWeek && grouped} />}
       </div>
     </div>
   );
@@ -114,7 +144,7 @@ function OwnerPayroll() {
 
 /**
  * Satu kelompok gajian (karyawan dengan hari gajian yang sama) atau, di mode bulanan, semua karyawan. Punya periode, daftar, total, dan
- * Tutup Periode sendiri. `grouped` = layar punya lebih dari satu kelompok (judul "Gajian <hari>" tampil; kelompok kosong disembunyikan).
+ * Tutup Periode sendiri. `grouped` = layar punya lebih dari satu hari gajian (tab; total kelompok dan nama "Gajian <hari>" tampil di ringkasan, tombol Tutup, dan konfirmasi).
  * Karyawan yang sedang dalam minggu peralihan (ganti hari gajian) punya `r.period` yang lebih pendek dari periode kelompok.
  */
 function PayrollGroup({ period, payday, grouped }) {
@@ -205,19 +235,13 @@ function PayrollGroup({ period, payday, grouped }) {
       () => run(async () => { setSelectedId(null); await data.reopenPeriod(); }));
   };
 
-  // Kelompok gajian yang kosong disembunyikan (hanya kalau layar punya lebih dari satu kelompok).
-  if (grouped && !loading && !error && status !== 'loading' && results.length === 0) return null;
-
   return (
     <div className="space-y-4" data-testid={grouped ? `grup-${payday}` : undefined}>
       <div className="space-y-4">
-        {grouped && (
-          <div className="flex items-end justify-between gap-3 px-1" data-testid="grup-header">
-            <div className="min-w-0">
-              <p className="font-heading font-bold text-sm text-slate-800 dark:text-slate-100">Gajian {DAY_NAME[payday]}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{label} · dibayar {DAY_SHORT[payday]} {fmtDay(payDateOf(period))}</p>
-            </div>
-            {totals && <p className="font-heading font-bold text-sm shrink-0 text-accent-600 dark:text-accent-400" data-testid="grup-total">{formatRupiah(totals.net)}</p>}
+        {grouped && totals && results.length > 0 && (
+          <div className="flex items-center justify-between gap-3 px-1" data-testid="grup-header">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Total gaji Gajian {DAY_NAME[payday]}</p>
+            <p className="font-heading font-bold text-base shrink-0 text-accent-600 dark:text-accent-400" data-testid="grup-total">{formatRupiah(totals.net)}</p>
           </div>
         )}
 
@@ -248,7 +272,7 @@ function PayrollGroup({ period, payday, grouped }) {
               </Card>
             )}
             {results.length === 0 ? (
-              <EmptyState icon={<Wallet className="w-12 h-12" />} title="Belum ada karyawan. Tambah atau impor di menu Karyawan." />
+              <EmptyState icon={<Wallet className="w-12 h-12" />} title={grouped ? 'Tidak ada gaji di kelompok ini pada periode ini.' : 'Belum ada karyawan. Tambah atau impor di menu Karyawan.'} />
             ) : results.map(r => {
               const a = r.payroll.attendance;
               return (

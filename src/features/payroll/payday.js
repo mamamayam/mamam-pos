@@ -41,6 +41,24 @@ export function groupsForAnchor(anchorIso, paydays) {
     .sort((a, b) => a.period.start.localeCompare(b.period.start) || PAYDAY_ORDER.indexOf(a.payday) - PAYDAY_ORDER.indexOf(b.payday));
 }
 
+/** Periode mingguan sebuah hari gajian, `offset` minggu dari tanggal acuan (0 = minggu yang memuat acuan, negatif = lalu). */
+export const periodAtOffset = (todayIso, payday, offset = 0) => weekPeriodForPayday(shiftIsoDays(todayIso, 7 * offset), payday);
+
+/**
+ * Tab kelompok gajian (Penggajian mingguan): satu per hari gajian yang dipakai, diurutkan dari yang paling dekat dibayar (minggu ini),
+ * seri: urutan hari. Urutan memakai periode minggu ini supaya tab tidak berpindah-pindah waktu panah periode ditekan.
+ */
+export function paydayTabs(todayIso, paydays) {
+  const list = [...new Set((paydays && paydays.length ? paydays : [DEFAULT_PAYDAY]).map(normalizePayday))];
+  return list
+    .map((payday) => ({ payday, payDate: payDateOf(periodAtOffset(todayIso, payday, 0)) }))
+    .sort((a, b) => a.payDate.localeCompare(b.payDate) || PAYDAY_ORDER.indexOf(a.payday) - PAYDAY_ORDER.indexOf(b.payday))
+    .map((t) => t.payday);
+}
+
+/** Keterangan jarak periode dari minggu ini: "minggu ini", "1 minggu ke depan", "2 minggu lalu". */
+export const weekOffsetLabel = (offset) => (offset === 0 ? 'minggu ini' : offset > 0 ? `${offset} minggu ke depan` : `${-offset} minggu lalu`);
+
 /** Hari gajian acuan untuk navigasi/label minggu: yang paling banyak dipakai (seri: Jumat dulu, lalu urutan hari). Kosong = Jumat. */
 export function referencePayday(paydays) {
   const count = new Map();

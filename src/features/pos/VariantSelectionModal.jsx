@@ -97,7 +97,8 @@ export default function VariantSelectionModal({ variantGroups, formatRupiah }) {
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto flex-1 space-y-6 bg-slate-50 dark:bg-slate-950/50">
+        <div className="overflow-y-auto flex-1 bg-slate-50 dark:bg-slate-950/50">
+          <div className="p-5 space-y-6">
           {menuVariants.length === 0 && (
             <p className="text-sm text-slate-500 dark:text-slate-400 italic text-center py-4">
               {editingCartItemId ? 'Tidak ada variasi untuk menu ini.' : 'Menu ini tidak punya variasi. Atur jumlah porsi di bawah.'}
@@ -147,29 +148,26 @@ export default function VariantSelectionModal({ variantGroups, formatRupiah }) {
               </div>
             );
           })}
-        </div>
-
-        <div className="px-5 pt-3 pb-5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-10px_20px_rgba(0,0,0,0.02)] space-y-3">
-          {!editingCartItemId && (
-            // Jumlah Porsi melayang tepat di atas tombol utama (permintaan pemilik 9 Des 2026); juga untuk menu tanpa varian.
-            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-2 pl-4 flex items-center justify-between gap-3 shadow-lg shadow-slate-900/10 dark:shadow-black/30" data-testid="variant-qty-bar">
-              <h4 className="font-heading font-bold text-slate-800 dark:text-slate-100 text-sm">Jumlah Porsi</h4>
-              <div className="flex items-center gap-2" data-testid="variant-qty">
+          </div>
+          {/* Footer melayang tanpa latar (permintaan pemilik 9 Des 2026): stepper porsi di kiri, tombol di kanan, menempel di bawah area gulir. */}
+          <div className="sticky bottom-0 px-4 pb-4 flex items-stretch gap-2 pointer-events-none">
+            {!editingCartItemId && (
+              <div className="pointer-events-auto shrink-0 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-1.5 flex items-center gap-1 shadow-lg shadow-slate-900/10 dark:shadow-black/30" data-testid="variant-qty">
                 <button type="button" aria-label="Kurangi porsi" disabled={qty <= 1} onClick={() => setQty(q => Math.max(1, q - 1))}
-                  className="w-11 h-11 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 active:scale-90 transition-all disabled:opacity-40">
+                  className="w-[42px] h-[42px] rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 active:scale-90 transition-all disabled:opacity-40">
                   <Minus className="w-5 h-5" />
                 </button>
-                <span className="w-10 text-center font-heading font-bold text-lg text-slate-800 dark:text-slate-100 tabular-nums">{qty}</span>
+                <span className="w-[30px] text-center font-heading font-bold text-lg text-slate-800 dark:text-slate-100 tabular-nums">{qty}</span>
                 <button type="button" aria-label="Tambah porsi" onClick={() => setQty(q => Math.min(99, q + 1))}
-                  className="w-11 h-11 rounded-full flex items-center justify-center bg-accent-600 dark:bg-accent-500 text-white active:scale-90 transition-all">
+                  className="w-[42px] h-[42px] rounded-full flex items-center justify-center bg-accent-600 dark:bg-accent-500 text-white active:scale-90 transition-all">
                   <Plus className="w-5 h-5" />
                 </button>
               </div>
-            </div>
-          )}
-          <Button size="full" onClick={handleSave} disabled={!isSelectionValid}>
-            {editingCartItemId ? 'Simpan Perubahan Varian' : (isSelectionValid ? (qty > 1 ? `Tambah ${qty} ke Keranjang` : 'Tambah ke Keranjang') : 'Lengkapi Pilihan Wajib')}
-          </Button>
+            )}
+            <Button size="full" className="pointer-events-auto flex-1 min-w-0 !w-auto px-2 leading-tight" onClick={handleSave} disabled={!isSelectionValid}>
+              {editingCartItemId ? 'Simpan Perubahan Varian' : (isSelectionValid ? (qty > 1 ? `Tambah ${qty} ke Keranjang` : 'Tambah ke Keranjang') : 'Lengkapi Pilihan Wajib')}
+            </Button>
+          </div>
         </div>
       </>
     </Overlay>

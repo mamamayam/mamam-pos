@@ -98,25 +98,10 @@ export default function VariantSelectionModal({ variantGroups, formatRupiah }) {
         </div>
 
         <div className="p-5 overflow-y-auto flex-1 space-y-6 bg-slate-50 dark:bg-slate-950/50">
-          {!editingCartItemId && (
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-sm">
-              <h4 className="font-heading font-bold text-slate-800 dark:text-slate-100 text-sm pl-1">Jumlah Porsi</h4>
-              <div className="flex items-center gap-2" data-testid="variant-qty">
-                <button type="button" aria-label="Kurangi porsi" disabled={qty <= 1} onClick={() => setQty(q => Math.max(1, q - 1))}
-                  className="w-11 h-11 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 active:scale-90 transition-all disabled:opacity-40">
-                  <Minus className="w-5 h-5" />
-                </button>
-                <span className="w-10 text-center font-heading font-bold text-lg text-slate-800 dark:text-slate-100 tabular-nums">{qty}</span>
-                <button type="button" aria-label="Tambah porsi" onClick={() => setQty(q => Math.min(99, q + 1))}
-                  className="w-11 h-11 rounded-full flex items-center justify-center bg-accent-600 dark:bg-accent-500 text-white active:scale-90 transition-all">
-                  <Plus className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-          )}
-
           {menuVariants.length === 0 && (
-            <p className="text-sm text-slate-500 dark:text-slate-400 italic text-center py-4">Tidak ada variasi untuk menu ini.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 italic text-center py-4">
+              {editingCartItemId ? 'Tidak ada variasi untuk menu ini.' : 'Menu ini tidak punya variasi. Atur jumlah porsi di bawah.'}
+            </p>
           )}
 
           {menuVariants.map(vg => {
@@ -164,7 +149,24 @@ export default function VariantSelectionModal({ variantGroups, formatRupiah }) {
           })}
         </div>
 
-        <div className="p-5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-10px_20px_rgba(0,0,0,0.02)]">
+        <div className="px-5 pt-3 pb-5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-10px_20px_rgba(0,0,0,0.02)] space-y-3">
+          {!editingCartItemId && (
+            // Jumlah Porsi melayang tepat di atas tombol utama (permintaan pemilik 9 Des 2026); juga untuk menu tanpa varian.
+            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-2 pl-4 flex items-center justify-between gap-3 shadow-lg shadow-slate-900/10 dark:shadow-black/30" data-testid="variant-qty-bar">
+              <h4 className="font-heading font-bold text-slate-800 dark:text-slate-100 text-sm">Jumlah Porsi</h4>
+              <div className="flex items-center gap-2" data-testid="variant-qty">
+                <button type="button" aria-label="Kurangi porsi" disabled={qty <= 1} onClick={() => setQty(q => Math.max(1, q - 1))}
+                  className="w-11 h-11 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 active:scale-90 transition-all disabled:opacity-40">
+                  <Minus className="w-5 h-5" />
+                </button>
+                <span className="w-10 text-center font-heading font-bold text-lg text-slate-800 dark:text-slate-100 tabular-nums">{qty}</span>
+                <button type="button" aria-label="Tambah porsi" onClick={() => setQty(q => Math.min(99, q + 1))}
+                  className="w-11 h-11 rounded-full flex items-center justify-center bg-accent-600 dark:bg-accent-500 text-white active:scale-90 transition-all">
+                  <Plus className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+          )}
           <Button size="full" onClick={handleSave} disabled={!isSelectionValid}>
             {editingCartItemId ? 'Simpan Perubahan Varian' : (isSelectionValid ? (qty > 1 ? `Tambah ${qty} ke Keranjang` : 'Tambah ke Keranjang') : 'Lengkapi Pilihan Wajib')}
           </Button>

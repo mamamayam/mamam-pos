@@ -35,7 +35,6 @@ function CategoryTextTab({ cat, isActive, onClick }) {
  * cukup untuk kebutuhan "track harian".
  */
 export default function PosView() {
-  const addToCart = usePosStore((s) => s.addToCart);
   const searchQuery = usePosStore((s) => s.searchQuery);
   const setSearchQuery = usePosStore((s) => s.setSearchQuery);
   const selectedCategory = usePosStore((s) => s.selectedCategory);
@@ -160,14 +159,11 @@ export default function PosView() {
       navigate('dompet');
       return;
     }
-    if (menu.variantGroupIds.length > 0) {
-      setSelectedMenuForVariant(menu);
-      setVariantSelectedOptions({});
-    } else {
-      addToCart(menu, {}, variantGroups);
-    }
+    // Semua menu membuka sheet pilihan (permintaan pemilik 9 Des 2026): menu tanpa varian pun bisa mengatur jumlah porsi sekaligus.
+    setSelectedMenuForVariant(menu);
+    setVariantSelectedOptions({});
     if (searchQuery.trim()) setSearchQuery('');
-  }, [currentShift, triggerAlert, navigate, setSelectedMenuForVariant, setVariantSelectedOptions, addToCart, variantGroups, searchQuery, setSearchQuery]);
+  }, [currentShift, triggerAlert, navigate, setSelectedMenuForVariant, setVariantSelectedOptions, searchQuery, setSearchQuery]);
 
   if (menuData.loading || shiftData.loading) {
     return <div className="flex-1 flex items-center justify-center text-sm text-slate-400 dark:text-slate-500">Memuat kasir...</div>;

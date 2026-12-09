@@ -44,14 +44,29 @@ Tes patokan: `payrollEngine.test.js` (nilainya sama dengan tes B; fixture dibuat
 (`employees.payday`, 0 = Minggu ... 6 = Sabtu, kosong = Jumat; diisi di layar Karyawan > Hari Gajian; `payday.js`, dites). Periode = 7 hari mulai
 hari gajian sampai sehari sebelum hari gajian berikutnya (gajian Rabu = Rabu–Selasa, dibayar Rabu depannya). Aturan hitung gaji (upah, lembur, bonus) TIDAK berubah.
 
-- Layar Penggajian mingguan mengelompokkan karyawan per hari gajian: judul "Gajian <hari>", periode, tanggal dibayar, total, dan **Tutup Periode per kelompok**
-  (satu baris `payroll_closings` per periode, jadi tabel penutupan tidak berubah). Satu kelompok saja (semua Jumat) = tampilan lama tanpa judul kelompok.
-  Navigasi `‹ ›` menggeser semua kelompok per minggu; label navigasi mengikuti hari gajian yang paling banyak dipakai. Mode bulanan tidak mengenal hari gajian.
+- **Layar Penggajian owner = BULANAN saja** (permintaan pemilik 9 Des 2026; menggantikan tab per hari gajian 8 Des: karyawan punya hari gajian berbeda-beda, jadi
+  gaji mingguan hanya sudut pandang). Tutup Periode tinggal untuk bulanan. Gajian mingguan dilakukan **per karyawan** dari detailnya (lihat "Snapshot gajian" di bawah).
+  `employees.payday` tetap dipakai untuk hari gajian bawaan (chip cepat di "Pilih hari gajian lain" dan Gaji Saya).
 - **Minggu peralihan (ganti hari gajian di tengah jalan)**: karyawan yang sudah masuk periode mingguan yang DITUTUP dan beririsan dengan periode barunya dihitung
   mulai sehari setelah tutupan terakhir itu (`clipPeriod`, `closedUntilByEmployee`): periode jadi lebih pendek (atau seluruhnya dilewati kalau sudah tertutup), tanpa
   hari ganda dan tanpa hari terlewat karena periode satu hari gajian saling menyambung. Kartunya diberi badge "peralihan · mulai <tanggal>".
   Syarat: periode yang lama ditutup dulu (periode lama yang belum ditutup dan karyawannya sudah pindah kelompok tidak tampil di kelompok lamanya).
 - Gaji Saya (staf) memakai hari gajian karyawan itu sendiri.
+
+## Snapshot gajian per karyawan (permintaan pemilik 9 Des 2026, migrasi 027)
+
+Ganti Tutup Periode mingguan (yang mengunci seluruh periode dan semua karyawan di dalamnya). `weeklySlip.js` (dites) + `payroll_snapshots`:
+
+- Detail karyawan (Bulanan) punya **Gajian minggu ini** (tanggal gajian = hari ini) dan **Pilih hari gajian lain…** (kalender/tombol cepat, maksimal hari ini).
+  Periode = 7 hari sebelum tanggal gajian (`paidOn−7` s/d `paidOn−1`). Angka dihitung hidup oleh `usePayrollData` (mesin gaji TIDAK berubah).
+- **Awal periode disesuaikan riwayat** (`planWeeklySlip`): mulai sehari setelah periode terakhir yang sudah dibayar sebelum tanggal itu (snapshot, atau Tutup Periode
+  mingguan lama); hari tertinggal ikut dihitung ("N hari tertinggal ikut dihitung"), bagian yang sudah dibayar dilewati ("Mulai X: sampai Y sudah dibayar"),
+  semuanya sudah dibayar = pesan kosong. Kalau tanggal itu sudah punya snapshot, periode snapshot itulah yang dipakai.
+- **Catat dibayar** = menyimpan snapshot (foto angka, tarif, rincian) tanpa mengunci apa pun: absen, tambahan, potongan tetap bisa diubah. Kalau hasil hitung hari ini
+  beda dari snapshot, slip menampilkan "Berubah sejak dibayar" + selisih dan **Catat ulang sebagai revisi** (baris baru di tanggal yang sama; yang terbaru berlaku,
+  yang lama tetap tersimpan sebagai jejak). Pembanding = Gaji Bersih.
+- **Riwayat gajian** di detail karyawan (snapshot terbaru per tanggal + penutupan mingguan lama), badge "Terakhir dibayar" di daftar. Tanpa FK ke karyawan (nama disalin).
+- Snapshot BELUM dihitung ke Laporan/Income Statement (gaji di sana tetap dari catatan pengeluaran); hanya jejak dan pegangan periode berikutnya.
 
 ## Beda dengan mamam-global (A), diukur pada skenario yang sama
 

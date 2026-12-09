@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { weekPeriodForDate, weekPeriodForPayday } from './payrollEngine';
 import {
-  DEFAULT_PAYDAY, normalizePayday, paydayOf, shiftIsoDays, payDateOf, groupsForAnchor, referencePayday, clipPeriod, closedUntilByEmployee, paydayHelp, periodAtOffset, paydayTabs, weekOffsetLabel,
+  DEFAULT_PAYDAY, normalizePayday, paydayOf, shiftIsoDays, payDateOf, groupsForAnchor, referencePayday, clipPeriod, closedUntilByEmployee, paydayHelp,
 } from './payday';
 
 // 7 Des 2026 = Senin.
@@ -114,34 +114,5 @@ describe('paydayHelp', () => {
     expect(paydayHelp(5)).toBe('Periode gaji: Jumat sampai Kamis. Dibayar tiap Jumat.');
     expect(paydayHelp(0)).toBe('Periode gaji: Minggu sampai Sabtu. Dibayar tiap Minggu.');
     expect(paydayHelp(undefined)).toBe('Periode gaji: Jumat sampai Kamis. Dibayar tiap Jumat.');
-  });
-});
-
-// Penggajian mingguan per tab (8 Des 2026 = Selasa).
-describe('periodAtOffset', () => {
-  it('offset 0 = minggu ini, negatif = lalu, positif = depan; hari dibayar = hari gajian', () => {
-    expect(periodAtOffset('2026-12-08', 3, 0)).toMatchObject({ start: '2026-12-02', end: '2026-12-08' });
-    expect(periodAtOffset('2026-12-08', 3, 1)).toMatchObject({ start: '2026-12-09', end: '2026-12-15' });
-    expect(periodAtOffset('2026-12-08', 5, -1)).toMatchObject({ start: '2026-11-27', end: '2026-12-03' });
-    expect(payDateOf(periodAtOffset('2026-12-08', 5, 0))).toBe('2026-12-11');
-  });
-});
-
-describe('paydayTabs', () => {
-  it('urut dari yang paling dekat dibayar; hari gajian kembar jadi satu tab', () => {
-    expect(paydayTabs('2026-12-08', [5, 5, 3])).toEqual([3, 5]);   // Rabu 9 Des sebelum Jumat 11 Des
-    expect(paydayTabs('2026-12-08', [1, 6, 2])).toEqual([6, 1, 2]);   // Sabtu 12 Des, Senin 14 Des, Selasa 15 Des
-  });
-  it('kosong = Jumat saja', () => {
-    expect(paydayTabs('2026-12-08', [])).toEqual([5]);
-    expect(paydayTabs('2026-12-08', undefined)).toEqual([5]);
-  });
-});
-
-describe('weekOffsetLabel', () => {
-  it('menyebut jarak dari minggu ini', () => {
-    expect(weekOffsetLabel(0)).toBe('minggu ini');
-    expect(weekOffsetLabel(2)).toBe('2 minggu ke depan');
-    expect(weekOffsetLabel(-1)).toBe('1 minggu lalu');
   });
 });

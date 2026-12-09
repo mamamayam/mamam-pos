@@ -402,6 +402,30 @@ create table if not exists payroll_closing_lines (
 );
 create index if not exists idx_closing_lines_closing on payroll_closing_lines (closing_id);
 
+-- ---------------------------------------------------------------------
+-- SNAPSHOT GAJIAN per karyawan (migrasi 027): foto angka yang dibayarkan, tanpa mengunci periode.
+-- ---------------------------------------------------------------------
+create table if not exists payroll_snapshots (
+  id             uuid primary key default gen_random_uuid(),
+  employee_id    uuid not null,
+  employee_name  text not null,
+  paid_on        date not null,
+  period_start   date not null,
+  period_end     date not null,
+  net_pay        bigint not null,
+  rates_json     jsonb,
+  payroll_json   jsonb not null,
+  note           text not null default '',
+  created_at     timestamptz not null default now(),
+  check (period_end >= period_start)
+);
+create index if not exists idx_payroll_snapshots_emp on payroll_snapshots (employee_id, paid_on desc, created_at desc);
+alter table payroll_snapshots enable row level security;
+drop policy if exists "anon_all_payroll_snapshots" on payroll_snapshots;
+create policy "anon_all_payroll_snapshots" on payroll_snapshots for all to anon using (true) with check (true);
+drop policy if exists "auth_all_payroll_snapshots" on payroll_snapshots;
+create policy "auth_all_payroll_snapshots" on payroll_snapshots for all to authenticated using (true) with check (true);
+
 create or replace function close_payroll_period(
   p_type text, p_start date, p_end date, p_today date, p_note text, p_lines jsonb
 ) returns uuid language plpgsql as $$

@@ -40,8 +40,9 @@ const toEngineEmployee = (e) => ({
  * `payday` (opsional, hanya periode mingguan): hanya karyawan dengan hari gajian itu yang dihitung (kelompok gajian di layar Penggajian).
  * Karyawan yang sudah masuk periode mingguan yang DITUTUP dan beririsan dengan periode ini dihitung mulai sehari setelah tutupan itu
  * (minggu peralihan saat hari gajian diganti): tiap hasil membawa `period` yang sebenarnya dihitung.
+ * `exact` (slip mingguan/custom di detail karyawan): rentang dihitung PERSIS seperti dipilih, tanpa penutupan periode dan tanpa pemotongan minggu peralihan.
  */
-export function usePayrollData({ period, payday, attendanceClient = supabase }) {
+export function usePayrollData({ period, payday, exact = false, attendanceClient = supabase }) {
   const [employees, setEmployees] = useState([]);
   const [additions, setAdditions] = useState([]);
   const [pendingAdditions, setPendingAdditions] = useState(0);   // pengajuan Tambahan yang belum diputuskan owner (tidak dihitung di gaji)
@@ -65,7 +66,7 @@ export function usePayrollData({ period, payday, attendanceClient = supabase }) 
         supabase.from('payroll_additions').select('*').gte('date', start).lte('date', end).order('date'),
         supabase.from('payroll_deductions').select('*').gte('date', start).lte('date', end).order('date'),
         monthKey ? supabase.from('payroll_opening_balances').select('*').eq('month', monthKey) : Promise.resolve({ data: [], error: null }),
-        supabase.from('payroll_closings').select('*').eq('period_start', start).eq('period_end', end),
+        exact ? Promise.resolve({ data: [], error: null }) : supabase.from('payroll_closings').select('*').eq('period_start', start).eq('period_end', end),
       ]);
       const bad = [emps, adds, deds, opens, clos].find(r => r.error);
       if (bad) throw new Error(bad.error.message);
@@ -80,7 +81,7 @@ export function usePayrollData({ period, payday, attendanceClient = supabase }) 
       const closed = (clos.data || [])[0] || null;
       // Minggu peralihan: periode mingguan lain yang sudah ditutup dan beririsan dengan periode ini (hanya periode mingguan yang belum ditutup).
       let until = {};
-      if (!closed && !monthKey) {
+      if (!closed && !monthKey && !exact) {
         const ovl = await supabase.from('payroll_closings').select('id, period_start, period_end').eq('period_type', 'minggu').lte('period_start', end).gte('period_end', start);
         if (ovl.error) throw new Error(ovl.error.message);
         const ids = (ovl.data || []).map(c => c.id);
@@ -116,7 +117,7 @@ export function usePayrollData({ period, payday, attendanceClient = supabase }) 
       setError(e.message);
       setLoading(false);
     }
-  }, [start, end, monthKey, attendanceClient]);
+  }, [start, end, monthKey, exact, attendanceClient]);
 
   useEffect(() => { setLoading(true); reload(); }, [reload]);
 
@@ -152,7 +153,7 @@ export function usePayrollData({ period, payday, attendanceClient = supabase }) 
     for (const e of employees) {
       if (payday != null && !monthKey && paydayOf(e) !== payday) continue;   // kelompok gajian lain
       const base = { start, end, monthKey, isMonth: !!monthKey };
-      const own = monthKey ? base : clipPeriod(base, closedUntil[e.id]);      // minggu peralihan: mulai sehari setelah tutupan sebelumnya
+      const own = monthKey || exact ? base : clipPeriod(base, closedUntil[e.id]);      // minggu peralihan: mulai sehari setelah tutupan sebelumnya
       if (!own) continue;                                                      // seluruh periode ini sudah tertutup di periode lain
       const payroll = computePayroll({
         employee: toEngineEmployee(e), logs, additions, deductions, openingBalances, period: own, today: engineToday,
@@ -163,7 +164,7 @@ export function usePayrollData({ period, payday, attendanceClient = supabase }) 
       rows.push({ employee: { id: e.id, name: e.name, role: e.role, status: e.status, externalId: e.externalId }, payroll, rates: toEngineEmployee(e), needsClarification, period: own });
     }
     return { results: rows, totals: sumTotals(rows) };
-  }, [closing, closingLines, attendance, prepared, employees, additions, deductions, openingBalances, start, end, monthKey, today, payday, closedUntil]);
+  }, [closing, closingLines, attendance, prepared, employees, additions, deductions, openingBalances, start, end, monthKey, today, payday, exact, closedUntil]);
 
   // Status gabungan untuk layar: 'closed' berarti angka berasal dari foto yang tersimpan.
   const status = closing ? 'closed' : attendance.status;

@@ -53,21 +53,16 @@ hari gajian sampai sehari sebelum hari gajian berikutnya (gajian Rabu = Rabu–S
   Syarat: periode yang lama ditutup dulu (periode lama yang belum ditutup dan karyawannya sudah pindah kelompok tidak tampil di kelompok lamanya).
 - Gaji Saya (staf) memakai hari gajian karyawan itu sendiri.
 
-## Snapshot gajian per karyawan (permintaan pemilik 9 Des 2026, migrasi 027)
+## Gajian per karyawan: rentang mingguan / custom (permintaan pemilik 9–10 Des 2026)
 
-Ganti Tutup Periode mingguan (yang mengunci seluruh periode dan semua karyawan di dalamnya). `weeklySlip.js` (dites) + `payroll_snapshots`:
+`weeklySlip.js` (dites). Hanya SUDUT PANDANG, tanpa penyimpanan: **tidak ada Tutup Periode mingguan, tidak ada snapshot, dan tidak ada status sudah/belum dibayar**
+(pembayaran dicatat manual di Pengeluaran; status itu mengganggu dan dibuang 10 Des 2026).
 
-- Detail karyawan (Bulanan) punya **Gajian minggu ini** (tanggal gajian = hari ini) dan **Pilih hari gajian lain…** (kalender/tombol cepat, maksimal hari ini).
-  Periode = 7 hari sebelum tanggal gajian (`paidOn−7` s/d `paidOn−1`). Angka dihitung hidup oleh `usePayrollData` (mesin gaji TIDAK berubah).
-- **Pilih hari gajian lewat KALENDER** (permintaan pemilik 9 Des 2026): ketuk tanggal gajian, 7 hari sebelumnya otomatis ter-blok; hari yang sudah dibayar (riwayat) bertitik hijau.
-- **Rentang SELALU 7 hari** (`planWeeklySlip`). Hari yang sudah dibayar (snapshot dengan tanggal gajian lebih awal, atau Tutup Periode lama) dilewati: awal digeser
-  ke sehari setelah periode terakhir itu. Hari BOLONG (periode terakhir yang dibayar berakhir sebelum awal 7 hari) TIDAK ikut otomatis: tampil "N hari … belum tercatat dibayar"
-  dengan tombol **Ikut hitung N hari** (`includeGap`) kalau memang mau digabung. Semua hari sudah dibayar = pesan kosong. Kalau tanggal itu sudah punya snapshot, periode snapshot itulah yang dipakai.
-- **Catat dibayar** = menyimpan snapshot (foto angka, tarif, rincian) tanpa mengunci apa pun: absen, tambahan, potongan tetap bisa diubah. Kalau hasil hitung hari ini
-  beda dari snapshot, slip menampilkan "Berubah sejak dibayar" + selisih dan **Catat ulang sebagai revisi** (baris baru di tanggal yang sama; yang terbaru berlaku,
-  yang lama tetap tersimpan sebagai jejak). Pembanding = Gaji Bersih.
-- **Riwayat gajian** di detail karyawan (snapshot terbaru per tanggal + penutupan mingguan lama), badge "Terakhir dibayar" di daftar. Tanpa FK ke karyawan (nama disalin).
-- Snapshot BELUM dihitung ke Laporan/Income Statement (gaji di sana tetap dari catatan pengeluaran); hanya jejak dan pegangan periode berikutnya.
+- Detail karyawan (Bulanan) punya **Gajian minggu ini** (tanggal gajian = hari ini; periode 7 hari ke belakang, hari ini tidak ikut) dan **Pilih hari gajian lain…** (kalender).
+- Kalender dua mode: **7 hari ke belakang** (bawaan; ketuk tanggal gajian, `weekRange` = paidOn−7 s/d paidOn−1) dan **Custom** (ketuk tanggal mulai lalu akhir, maksimal hari ini;
+  tombol cepat Minggu ini = Senin s/d hari ini dan Minggu lalu = Senin s/d Minggu). Rentang sampai hari ini diberi catatan "angkanya sementara".
+- Angka dihitung hidup oleh `usePayrollData({ period, exact: true })`: rentang PERSIS seperti dipilih, tanpa pemotongan minggu peralihan dan tanpa membaca penutupan periode. Mesin gaji tidak berubah.
+- Tabel `payroll_snapshots` (migrasi 027) sempat dibuat tapi TIDAK dipakai lagi (kosong, tidak dibaca/ditulis app); boleh dihapus kalau pemilik mau.
 
 ## Beda dengan mamam-global (A), diukur pada skenario yang sama
 

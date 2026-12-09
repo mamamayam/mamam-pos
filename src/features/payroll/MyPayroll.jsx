@@ -1,15 +1,13 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, Lock, LockKeyhole, UserRound, ArrowLeft, RefreshCw } from 'lucide-react';
-import { Card, Button, EmptyState, PillTabs } from '../../components/ui';
+import { Card, Button, EmptyState } from '../../components/ui';
 import { useAppContext } from '../../context/AppContext';
 import { usePayrollData } from '../../hook/usePayrollData';
 import { useAppSettings } from '../../hook/useAppSettings';
 import { useEmployeePins } from '../../hook/useEmployeePins';
 import PinPad from '../../auth/PinPad';
 import { EMPLOYEE_ATTEMPT_RULES, readAttempts, recordAttempt, isLocked, secondsLeft, attemptsLeft } from '../../auth/authLogic';
-import { weekPeriodForPayday, monthPeriod, formatIsoDate } from './payrollEngine';
-import { paydayOf, shiftIsoDays } from './payday';
-import { useEmployeeData } from '../../hook/useEmployeeData';
+import { monthPeriod, formatIsoDate } from './payrollEngine';
 import { toLocalDateString } from '../../utils/formatters';
 import PayrollReport from './PayrollReport';
 import DailyDetailSheet from './DailyDetailSheet';
@@ -17,7 +15,7 @@ import { buildPayrollReport, buildClocks, daysInPeriod } from './payrollReport';
 
 /**
  * MyPayroll — Penggajian untuk STAF. Karyawan memilih namanya, memasukkan PIN,
- * lalu melihat gajinya sendiri (mingguan / bulanan), hanya-lihat.
+ * lalu melihat gajinya sendiri (BULANAN saja, permintaan pemilik 10 Des 2026), hanya-lihat.
  *
  * Catatan keamanan (level "Longgar"): ini pagar tampilan antar-karyawan di
  * perangkat toko. Data gaji semua orang tetap bisa dibaca lewat API oleh siapa
@@ -27,7 +25,6 @@ import { buildPayrollReport, buildClocks, daysInPeriod } from './payrollReport';
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const MON_FULL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const fmtDay = (iso) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]}`;
-const fmtDayYear = (iso) => `${fmtDay(iso)} ${iso.slice(0, 4)}`;
 const fmtLock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const shiftMonth = (key, delta) => formatIsoDate(new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1 + delta, 1))).slice(0, 7);
 
@@ -140,16 +137,10 @@ function PinGate({ people, verifyPin, onUnlock }) {
 function MySalary({ employee, minutes, onLock }) {
   const { formatRupiah } = useAppContext();
   const today = toLocalDateString();
-  const [mode, setMode] = useState('minggu');
-  const [anchor, setAnchor] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [daysOpen, setDaysOpen] = useState(false);   // sheet Rincian Harian
-  // Hari gajian karyawan ini (permintaan pemilik 7 Des 2026): periode mingguan mengikutinya, bukan selalu Jumat–Kamis.
-  const { employees: allEmployees, loading: empLoading } = useEmployeeData();
-  const myPayday = paydayOf(allEmployees.find((e) => e.id === employee.id));
-  const period = useMemo(() => (mode === 'minggu' ? weekPeriodForPayday(anchor, myPayday) : monthPeriod(month)), [mode, anchor, month, myPayday]);
-  const { loading: dataLoading, error, status, attendance, results, prepared, reload, isLocked: periodClosed } = usePayrollData({ period, payday: mode === 'minggu' ? myPayday : undefined });
-  const loading = dataLoading || empLoading;
+  const period = useMemo(() => monthPeriod(month), [month]);
+  const { loading, error, status, attendance, results, prepared, reload, isLocked: periodClosed } = usePayrollData({ period });
 
   // Kunci lagi otomatis kalau tidak disentuh selama `minutes` menit.
   const lastTouch = useRef(Date.now());
@@ -159,14 +150,13 @@ function MySalary({ employee, minutes, onLock }) {
     return () => clearInterval(id);
   }, [minutes, onLock]);
 
-  const goPrev = () => (mode === 'minggu' ? setAnchor(shiftIsoDays(anchor, -7)) : setMonth(shiftMonth(month, -1)));
-  const goNext = () => (mode === 'minggu' ? setAnchor(shiftIsoDays(anchor, 7)) : setMonth(shiftMonth(month, 1)));
-  const goToday = () => { setAnchor(today); setMonth(today.slice(0, 7)); };
-  const label = mode === 'minggu' ? `${fmtDay(period.start)} – ${fmtDayYear(period.end)}` : `${MON_FULL[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+  const goPrev = () => setMonth(shiftMonth(month, -1));
+  const goNext = () => setMonth(shiftMonth(month, 1));
+  const goToday = () => setMonth(today.slice(0, 7));
+  const label = `${MON_FULL[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
   const mine = results.find((r) => r.employee.id === employee.id) || null;
-  const minePeriod = mine?.period || period;   // minggu peralihan: periode yang benar-benar dihitung (lebih pendek)
-  const mineLabel = mode === 'minggu' && minePeriod.start !== period.start ? `${fmtDay(minePeriod.start)} – ${fmtDayYear(minePeriod.end)}` : label;
+  const minePeriod = mine?.period || period;
   const ready = status === 'ready' || status === 'closed';
 
   return (
@@ -181,7 +171,6 @@ function MySalary({ employee, minutes, onLock }) {
         </Card>
 
         <Card className="space-y-3">
-          <PillTabs value={mode} onChange={setMode} options={[{ value: 'minggu', label: 'Mingguan' }, { value: 'bulan', label: 'Bulanan' }]} />
           <div className="flex items-center justify-between gap-2">
             <button onClick={goPrev} aria-label="Sebelumnya" className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 active:scale-95 transition-all"><ChevronLeft className="w-4 h-4" /></button>
             <div className="text-center min-w-0">
@@ -214,7 +203,7 @@ function MySalary({ employee, minutes, onLock }) {
               {periodClosed && <p className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 rounded-xl p-3 flex items-center gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0" /> Periode ini sudah ditutup owner, angkanya final.</p>}
               {!periodClosed && <p className="text-xs text-slate-400">Periode berjalan: angka bisa berubah sampai owner menutup periode.</p>}
 
-              {/* Susunan SAMA dengan layar owner (PayrollReport): Gaji Bersih, Total Pendapatan, Pengurangan, Sisa Saldo (bulanan), Rincian Harian. Mingguan dan bulanan memakai susunan yang sama. */}
+              {/* Susunan SAMA dengan layar owner (PayrollReport): Gaji Bersih, Total Pendapatan, Pengurangan, Sisa Saldo (bulanan), Rincian Harian. */}
               <Card className="text-sm" data-testid="my-ringkasan">
                 <PayrollReport
                   readOnly report={report} isLocked={periodClosed} formatRupiah={formatRupiah}
@@ -224,7 +213,7 @@ function MySalary({ employee, minutes, onLock }) {
                 />
               </Card>
               <DailyDetailSheet isOpen={daysOpen} onClose={() => setDaysOpen(false)} readOnly isLocked={periodClosed}
-                subtitle={`${employee.name} · ${mineLabel}`} report={report} />
+                subtitle={`${employee.name} · ${label}`} report={report} />
 
               {mine.needsClarification.length > 0 && (
                 <p className="text-xs font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 rounded-xl p-3">{mine.needsClarification.length} hari belum dibayar karena absennya perlu diklarifikasi owner ({mine.needsClarification.map((d) => fmtDay(d.date)).join(', ')}).</p>

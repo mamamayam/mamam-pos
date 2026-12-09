@@ -46,12 +46,12 @@ hari gajian sampai sehari sebelum hari gajian berikutnya (gajian Rabu = Rabu–S
 
 - **Layar Penggajian owner = BULANAN saja** (permintaan pemilik 9 Des 2026; menggantikan tab per hari gajian 8 Des: karyawan punya hari gajian berbeda-beda, jadi
   gaji mingguan hanya sudut pandang). Tutup Periode tinggal untuk bulanan. Gajian mingguan dilakukan **per karyawan** dari detailnya (lihat "Snapshot gajian" di bawah).
-  `employees.payday` tetap dipakai untuk hari gajian bawaan (chip cepat di "Pilih hari gajian lain" dan Gaji Saya).
+  `employees.payday` tetap dipakai untuk hari gajian bawaan (chip cepat di "Pilih hari gajian lain").
 - **Minggu peralihan (ganti hari gajian di tengah jalan)**: karyawan yang sudah masuk periode mingguan yang DITUTUP dan beririsan dengan periode barunya dihitung
   mulai sehari setelah tutupan terakhir itu (`clipPeriod`, `closedUntilByEmployee`): periode jadi lebih pendek (atau seluruhnya dilewati kalau sudah tertutup), tanpa
   hari ganda dan tanpa hari terlewat karena periode satu hari gajian saling menyambung. Kartunya diberi badge "peralihan · mulai <tanggal>".
   Syarat: periode yang lama ditutup dulu (periode lama yang belum ditutup dan karyawannya sudah pindah kelompok tidak tampil di kelompok lamanya).
-- Gaji Saya (staf) memakai hari gajian karyawan itu sendiri.
+- Gaji Saya (staf) hanya Bulanan (tanpa tab Mingguan, permintaan pemilik 10 Des 2026).
 
 ## Gajian per karyawan: rentang mingguan / custom (permintaan pemilik 9–10 Des 2026)
 

@@ -59,9 +59,10 @@ Ganti Tutup Periode mingguan (yang mengunci seluruh periode dan semua karyawan d
 
 - Detail karyawan (Bulanan) punya **Gajian minggu ini** (tanggal gajian = hari ini) dan **Pilih hari gajian lain…** (kalender/tombol cepat, maksimal hari ini).
   Periode = 7 hari sebelum tanggal gajian (`paidOn−7` s/d `paidOn−1`). Angka dihitung hidup oleh `usePayrollData` (mesin gaji TIDAK berubah).
-- **Awal periode disesuaikan riwayat** (`planWeeklySlip`): mulai sehari setelah periode terakhir yang sudah dibayar sebelum tanggal itu (snapshot, atau Tutup Periode
-  mingguan lama); hari tertinggal ikut dihitung ("N hari tertinggal ikut dihitung"), bagian yang sudah dibayar dilewati ("Mulai X: sampai Y sudah dibayar"),
-  semuanya sudah dibayar = pesan kosong. Kalau tanggal itu sudah punya snapshot, periode snapshot itulah yang dipakai.
+- **Pilih hari gajian lewat KALENDER** (permintaan pemilik 9 Des 2026): ketuk tanggal gajian, 7 hari sebelumnya otomatis ter-blok; hari yang sudah dibayar (riwayat) bertitik hijau.
+- **Rentang SELALU 7 hari** (`planWeeklySlip`). Hari yang sudah dibayar (snapshot dengan tanggal gajian lebih awal, atau Tutup Periode lama) dilewati: awal digeser
+  ke sehari setelah periode terakhir itu. Hari BOLONG (periode terakhir yang dibayar berakhir sebelum awal 7 hari) TIDAK ikut otomatis: tampil "N hari … belum tercatat dibayar"
+  dengan tombol **Ikut hitung N hari** (`includeGap`) kalau memang mau digabung. Semua hari sudah dibayar = pesan kosong. Kalau tanggal itu sudah punya snapshot, periode snapshot itulah yang dipakai.
 - **Catat dibayar** = menyimpan snapshot (foto angka, tarif, rincian) tanpa mengunci apa pun: absen, tambahan, potongan tetap bisa diubah. Kalau hasil hitung hari ini
   beda dari snapshot, slip menampilkan "Berubah sejak dibayar" + selisih dan **Catat ulang sebagai revisi** (baris baru di tanggal yang sama; yang terbaru berlaku,
   yang lama tetap tersimpan sebagai jejak). Pembanding = Gaji Bersih.

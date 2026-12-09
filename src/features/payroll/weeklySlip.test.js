@@ -30,14 +30,19 @@ describe('planWeeklySlip', () => {
     expect(p.existing.id).toBe('s9');
     expect([p.start, p.end]).toEqual(['2026-11-26', '2026-12-01']);
   });
-  it('mulai sehari setelah periode yang sudah dibayar; ada hari tertinggal = ikut dihitung', () => {
+  it('rentang tetap 7 hari kalau periode sebelumnya menyambung', () => {
     const history = buildHistory([snap()], [], []).e1;   // dibayar sampai 1 Des
     const p = planWeeklySlip({ paidOn: '2026-12-09', history });
-    expect([p.start, p.end]).toEqual(['2026-12-02', '2026-12-08']);
-    expect(p.note).toBeNull();
-    const late = planWeeklySlip({ paidOn: '2026-12-12', history });   // 7 hari ke belakang = 5 Des, tapi 2–4 Des belum dibayar
-    expect([late.start, late.end]).toEqual(['2026-12-02', '2026-12-11']);
-    expect(late.note).toEqual({ type: 'catchup', days: 3, start: '2026-12-02' });
+    expect([p.start, p.end, p.note]).toEqual(['2026-12-02', '2026-12-08', null]);
+  });
+  it('hari bolong tidak ikut otomatis: rentang tetap 7 hari + catatan gap; includeGap menggabungkannya', () => {
+    const history = buildHistory([snap()], [], []).e1;   // dibayar sampai 1 Des, tanggal gajian 12 Des -> 5 Des s/d 11 Des
+    const p = planWeeklySlip({ paidOn: '2026-12-12', history });
+    expect([p.start, p.end]).toEqual(['2026-12-05', '2026-12-11']);
+    expect(p.note).toEqual({ type: 'gap', days: 3, start: '2026-12-02', until: '2026-12-04' });
+    const inc = planWeeklySlip({ paidOn: '2026-12-12', history, includeGap: true });
+    expect([inc.start, inc.end]).toEqual(['2026-12-02', '2026-12-11']);
+    expect(inc.note).toEqual({ type: 'catchup', days: 3, start: '2026-12-02' });
   });
   it('bagian yang sudah dibayar dilewati', () => {
     const history = buildHistory([snap({ paid_on: '2026-12-05', period_end: '2026-12-04' })], [], []).e1;

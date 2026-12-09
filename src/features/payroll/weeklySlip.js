@@ -59,14 +59,15 @@ export function displayHistory(list) {
 export const snapshotOn = (list, paidOn) => sortHistory((list || []).filter((e) => e.kind === 'snapshot' && e.paidOn === paidOn))[0] || null;
 
 /**
- * Periode gajian untuk `paidOn` (tanggal gajian):
+ * Periode gajian untuk `paidOn` (tanggal gajian), SELALU 7 hari ke belakang (permintaan pemilik 9 Des 2026: rentang tetap 7 hari):
  *  - sudah ada snapshot di tanggal itu -> periode snapshot itu (supaya yang dibandingkan sama), `existing` terisi;
- *  - selain itu: akhir = paidOn−1; awal = sehari setelah periode terakhir yang SUDAH dibayar sebelum tanggal itu (snapshot paidOn lebih awal,
- *    atau Tutup Periode lama yang berakhir sampai paidOn−1), kalau tidak ada = 7 hari ke belakang. Awal lebih dulu dari 7 hari = hari tertinggal
- *    ikut dihitung; awal lebih lambat = bagian yang sudah dibayar dilewati. Keduanya diberi `note` ({ type: 'catchup' | 'skip' | 'covered', ... }).
+ *  - selain itu: akhir = paidOn−1, awal = paidOn−7. Hari yang SUDAH dibayar (snapshot dengan paidOn lebih awal, atau Tutup Periode lama sampai
+ *    paidOn−1) dilewati: awal digeser ke sehari setelah periode terakhir itu (`note` { type: 'skip' }).
+ *  - Hari bolong (periode terakhir yang dibayar berakhir SEBELUM awal 7 hari, jadi ada hari yang belum pernah dibayar) TIDAK ikut otomatis:
+ *    `note` { type: 'gap', days, start, until } dan hanya digabung kalau `includeGap` = true (`note` { type: 'catchup', days, start }).
  * `empty` = tidak ada hari tersisa (semua sudah tercatat dibayar).
  */
-export function planWeeklySlip({ paidOn, history }) {
+export function planWeeklySlip({ paidOn, history, includeGap = false }) {
   const existing = snapshotOn(history, paidOn);
   if (existing) return { paidOn, start: existing.start, end: existing.end, existing, note: null, empty: false };
   const end = shiftIsoDays(paidOn, -1);
@@ -77,11 +78,18 @@ export function planWeeklySlip({ paidOn, history }) {
   let start = std;
   let note = null;
   if (prior) {
-    start = shiftIsoDays(prior, 1);
-    if (start > end) return { paidOn, start: std, end, existing: null, note: { type: 'covered', until: prior }, empty: true };
-    const gap = Math.round((Date.parse(std) - Date.parse(start)) / 86400000);
-    if (gap > 0) note = { type: 'catchup', days: gap, start };
-    else if (start > std) note = { type: 'skip', start, until: prior };
+    if (prior >= end) return { paidOn, start: std, end, existing: null, note: { type: 'covered', until: prior }, empty: true };
+    if (prior >= std) {
+      start = shiftIsoDays(prior, 1);
+      if (start > std) note = { type: 'skip', start, until: prior };
+    } else {
+      const gapStart = shiftIsoDays(prior, 1);
+      const gap = Math.round((Date.parse(std) - Date.parse(gapStart)) / 86400000);
+      if (gap > 0) {
+        if (includeGap) { start = gapStart; note = { type: 'catchup', days: gap, start: gapStart }; }
+        else note = { type: 'gap', days: gap, start: gapStart, until: shiftIsoDays(std, -1) };
+      }
+    }
   }
   return { paidOn, start, end, existing: null, note, empty: false };
 }

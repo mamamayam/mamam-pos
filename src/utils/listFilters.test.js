@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { periodLabel, dayHeading, dayShort, groupByDay, sumByDay, monthRange, fullMonthOf, isFutureMonth } from './listFilters';
+import { periodLabel, dayHeading, dayShort, groupByDay, sumByDay, monthRange, fullMonthOf, isFutureMonth, addDaysIso, shiftMonthKey, lastDaysRange, prevMonthRange, pickedPeriod, presetKey, monthCells } from './listFilters';
 
 describe('listFilters', () => {
   it('dayHeading & dayShort membaca tanggal lokal', () => {
@@ -60,5 +60,41 @@ describe('listFilters', () => {
   it('periodLabel: satu bulan penuh ditulis "Okt 2026"', () => {
     expect(periodLabel('tanggal-terpilih', monthRange(2026, 9))).toBe('Okt 2026');
     expect(periodLabel('tanggal-terpilih', { start: '2026-10-01', end: '2026-10-30' })).toBe('1 Okt – 30 Okt');
+  });
+
+  describe('pemilih periode (sheet Periode)', () => {
+    const today = '2026-12-10';
+    it('addDaysIso & shiftMonthKey melewati batas bulan dan tahun', () => {
+      expect(addDaysIso('2026-12-10', -1)).toBe('2026-12-09');
+      expect(addDaysIso('2026-01-02', -5)).toBe('2025-12-28');
+      expect(addDaysIso('2028-02-28', 1)).toBe('2028-02-29');
+      expect(shiftMonthKey('2026-01', -1)).toBe('2025-12');
+      expect(shiftMonthKey('2026-12', 1)).toBe('2027-01');
+    });
+    it('lastDaysRange & prevMonthRange', () => {
+      expect(lastDaysRange(today, 7)).toEqual({ start: '2026-12-04', end: '2026-12-10' });
+      expect(prevMonthRange(today)).toEqual({ start: '2026-11-01', end: '2026-11-30' });
+      expect(prevMonthRange('2026-01-15')).toEqual({ start: '2025-12-01', end: '2025-12-31' });
+    });
+    it('pickedPeriod: hari ini / kemarin memakai pilihan bawaan, selebihnya tanggal terpilih, tanggal terbalik dirapikan', () => {
+      expect(pickedPeriod('2026-12-10', '2026-12-10', today)).toEqual({ mode: 'hari-ini', start: '', end: '' });
+      expect(pickedPeriod('2026-12-09', '2026-12-09', today)).toEqual({ mode: 'kemarin', start: '', end: '' });
+      expect(pickedPeriod('2026-12-03', '2026-12-03', today)).toEqual({ mode: 'tanggal-terpilih', start: '2026-12-03', end: '2026-12-03' });
+      expect(pickedPeriod('2026-12-08', '2026-12-02', today)).toEqual({ mode: 'tanggal-terpilih', start: '2026-12-02', end: '2026-12-08' });
+      expect(pickedPeriod('2026-12-09', '2026-12-10', today).mode).toBe('tanggal-terpilih');
+    });
+    it('presetKey menandai pilihan cepat yang sedang berlaku', () => {
+      expect(presetKey({ mode: 'kemarin' }, today)).toBe('kemarin');
+      expect(presetKey({ mode: 'tanggal-terpilih', start: '2026-12-04', end: '2026-12-10' }, today)).toBe('7-hari');
+      expect(presetKey({ mode: 'tanggal-terpilih', start: '2026-11-01', end: '2026-11-30' }, today)).toBe('bulan-lalu');
+      expect(presetKey({ mode: 'tanggal-terpilih', start: '2026-12-02', end: '2026-12-03' }, today)).toBeNull();
+    });
+    it('monthCells: minggu mulai Senin, jumlah hari benar', () => {
+      const c = monthCells('2026-12');   // 1 Des 2026 = Selasa
+      expect(c.slice(0, 2)).toEqual([null, '2026-12-01']);
+      expect(c.filter(Boolean)).toHaveLength(31);
+      expect(monthCells('2026-06')[0]).toBe('2026-06-01');   // Senin
+      expect(monthCells('2026-02').filter(Boolean)).toHaveLength(28);
+    });
   });
 });

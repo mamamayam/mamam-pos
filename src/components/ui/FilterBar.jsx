@@ -1,12 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Search, X, Calendar, Filter, ArrowUpDown, Check, Smartphone } from 'lucide-react';
+import { Search, X, Calendar, Filter, ArrowUpDown, Smartphone } from 'lucide-react';
 import Card from './Card';
 import Modal from './Modal';
-import Button from './Button';
 import SortModal from './SortModal';
-import { Input } from './Input';
-import MonthGrid from './MonthGrid';
-import { PERIOD_OPTIONS, periodLabel, monthRange, fullMonthOf } from '../../utils/listFilters';
+import PeriodCalendar from './PeriodCalendar';
+import { periodLabel, monthRange, lastDaysRange, prevMonthRange, pickedPeriod, presetKey } from '../../utils/listFilters';
 import { toLocalDateString } from '../../utils/formatters';
 
 /**
@@ -27,9 +25,6 @@ import { toLocalDateString } from '../../utils/formatters';
  *                tidak dirender kalau deviceOptions tidak diberikan. deviceValue 'semua' | key.
  */
 
-const OPT_BASE = 'w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold transition-all duration-300';
-const OPT_ON = 'bg-accent-50 dark:bg-accent-500/10 text-accent-600 dark:text-accent-400';
-const OPT_OFF = 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800';
 
 const CHIP_BASE = 'h-10 min-w-0 px-2 rounded-full border text-xs font-bold flex items-center justify-center gap-1.5 transition-all duration-300 active:scale-95';
 const CHIP_ON = 'border-accent-500 bg-accent-50 dark:bg-accent-500/10 text-accent-600 dark:text-accent-400';
@@ -44,64 +39,74 @@ function Chip({ icon: Icon, label, active, onClick, ariaLabel }) {
   );
 }
 
-function PeriodSheet({ isOpen, onClose, period, onChange }) {
-  const [showDates, setShowDates] = useState(false);
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
-  const [year, setYear] = useState(() => new Date().getFullYear());   // tahun yang ditampilkan di pemilih bulan
+const QUICK = [
+  { key: 'hari-ini', label: 'Hari Ini' },
+  { key: 'kemarin', label: 'Kemarin' },
+  { key: '7-hari', label: '7 Hari' },
+  { key: 'bulan-ini', label: 'Bulan Ini' },
+  { key: 'bulan-lalu', label: 'Bulan Lalu' },
+  { key: 'semua', label: 'Semua' },
+];
+
+/**
+ * Sheet Periode (permintaan pemilik 10 Des 2026, "opsi A"): SATU ketukan menerapkan dan menutup sheet.
+ * Pilihan cepat di atas (Hari Ini, Kemarin, 7 Hari, Bulan Ini, Bulan Lalu, Semua), lalu kalender: mode "1 hari"
+ * (ketuk tanggal = langsung jadi) atau "Rentang" (ketuk tanggal mulai lalu akhir = langsung jadi); mengetuk judul
+ * bulan = seluruh bulan itu. Tanpa dropdown tanggal, tanpa tombol Terapkan, tanpa catatan yang muncul-hilang
+ * (tinggi sheet tetap).
+ */
+export function PeriodSheet({ isOpen, onClose, period, onChange }) {
+  const today = toLocalDateString();
+  const [rangeMode, setRangeMode] = useState(false);
+  const [pending, setPending] = useState(null);   // mode Rentang: tanggal mulai yang baru diketuk
+  const [month, setMonth] = useState(() => today.slice(0, 7));
 
   useEffect(() => {
     if (!isOpen) return;
-    const today = toLocalDateString();
-    setYear((fullMonthOf(period.start, period.end) || { year: Number(today.slice(0, 4)) }).year);
-    setShowDates(period.mode === 'tanggal-terpilih');
-    setStart(period.start || today);
-    setEnd(period.end || period.start || today);
+    setRangeMode(false);
+    setPending(null);
+    setMonth((period.mode === 'tanggal-terpilih' && period.start ? period.start : toLocalDateString()).slice(0, 7));
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pick = (key) => {
-    if (key === 'tanggal-terpilih') { setShowDates(true); return; }
-    onChange({ mode: key, start: '', end: '' });
-    onClose();
+  const apply = (p) => { onChange(p); onClose(); };
+  const quick = (key) => {
+    if (key === '7-hari') return apply({ mode: 'tanggal-terpilih', ...lastDaysRange(today, 7) });
+    if (key === 'bulan-lalu') return apply({ mode: 'tanggal-terpilih', ...prevMonthRange(today) });
+    apply({ mode: key, start: '', end: '' });
   };
-  const pickMonth = (m) => {
-    onChange({ mode: 'tanggal-terpilih', ...monthRange(year, m) });
-    onClose();
+  const pickDay = (iso) => {
+    if (!rangeMode) return apply(pickedPeriod(iso, iso, today));
+    if (!pending) { setPending(iso); return; }
+    apply(pickedPeriod(pending, iso, today));
   };
-  const now = (() => { const d = new Date(); return { year: d.getFullYear(), month: d.getMonth() }; })();
-  const apply = () => {
-    const [a, b] = start && end && start > end ? [end, start] : [start, end];
-    onChange({ mode: 'tanggal-terpilih', start: a, end: b || a });
-    onClose();
+  const pickMonth = () => {
+    const [y, m] = month.split('-').map(Number);
+    apply({ mode: 'tanggal-terpilih', ...monthRange(y, m - 1) });
   };
+  const active = presetKey(period, today);
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Periode" size="md" sheet maxHeight>
-      <div className="px-2 pb-3">
-        {PERIOD_OPTIONS.map((p) => {
-          const active = showDates ? p.key === 'tanggal-terpilih' : period.mode === p.key;
-          return (
-            <button key={p.key} type="button" onClick={() => pick(p.key)} className={`${OPT_BASE} ${active ? OPT_ON : OPT_OFF}`}>
-              <span className="flex items-center gap-2.5"><Calendar className="w-4 h-4 opacity-50" />{p.label}</span>
-              {active && <Check className="w-4 h-4 shrink-0" />}
-            </button>
-          );
-        })}
-        {showDates && (
-          <div className="px-2 pt-2 space-y-3">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500 pt-1">Pilih bulan</p>
-            <MonthGrid
-              year={year} onYearChange={setYear} now={now} onPick={pickMonth}
-              selected={period.mode === 'tanggal-terpilih' ? fullMonthOf(period.start, period.end) : null}
-            />
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500 pt-2">Atau pilih rentang tanggal</p>
-            <div className="grid grid-cols-2 gap-2">
-              <Input label="Dari" type="date" value={start} max={end || undefined} onChange={(e) => setStart(e.target.value)} />
-              <Input label="Sampai" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
-            </div>
-            <Button size="full" onClick={apply} disabled={!start}>Terapkan</Button>
-          </div>
-        )}
+      <div className="px-4 pb-4 space-y-3" data-testid="period-sheet">
+        <div className="grid grid-cols-3 gap-2">
+          {QUICK.map((q) => (
+            <button key={q.key} type="button" onClick={() => quick(q.key)} data-testid={`period-${q.key}`}
+              className={`h-11 rounded-2xl border text-sm font-bold transition-all duration-300 active:scale-95 ${active === q.key ? CHIP_ON : CHIP_OFF}`}>{q.label}</button>
+          ))}
+        </div>
+        <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500 pt-1">Atau pilih tanggal</p>
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+          {[[false, '1 hari'], [true, 'Rentang']].map(([r, l]) => (
+            <button key={l} type="button" onClick={() => { setRangeMode(r); setPending(null); }} data-testid={`period-mode-${r ? 'rentang' : 'hari'}`}
+              className={`py-2 rounded-lg text-sm font-bold ${rangeMode === r ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm' : 'text-slate-500 dark:text-slate-400'}`}>{l}</button>
+          ))}
+        </div>
+        <PeriodCalendar
+          month={month} onMonthChange={setMonth} today={today} pending={pending}
+          range={period.mode === 'tanggal-terpilih' && period.start ? { start: period.start, end: period.end || period.start } : null}
+          onPick={pickDay} onPickMonth={pickMonth}
+        />
+        <p className="text-xs text-slate-500 dark:text-slate-400">{rangeMode ? 'Ketuk tanggal mulai, lalu tanggal akhir.' : 'Ketuk satu tanggal.'} Langsung diterapkan.</p>
       </div>
     </Modal>
   );

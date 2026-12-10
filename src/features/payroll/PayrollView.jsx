@@ -252,7 +252,6 @@ function PickDateSheet({ employee, initial, today, onClose, onGo }) {
   const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;   // kalender mulai Senin
   const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const cells = [...Array(lead).fill(null), ...Array.from({ length: dim }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)];
-  const incToday = range && range.end >= today;
 
   return (
     <Modal isOpen onClose={onClose} sheet size="md" title="Pilih hari gajian">
@@ -300,7 +299,7 @@ function PickDateSheet({ employee, initial, today, onClose, onGo }) {
             <span className="flex items-center gap-1"><i className="w-2 h-2 rounded-full bg-accent-200 border border-accent-300" />Rentang dihitung</span>
           </div>
         </div>
-        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 space-y-1" data-testid="pick-range">
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 space-y-1 min-h-[68px] flex flex-col justify-center" data-testid="pick-range">
           {range ? (
             <>
               <p className="text-xs text-slate-500 dark:text-slate-400">{mode === 'week' ? `Dibayar ${dayLabel(paidOn)}` : 'Rentang custom'}</p>
@@ -308,8 +307,6 @@ function PickDateSheet({ employee, initial, today, onClose, onGo }) {
             </>
           ) : <p className="font-bold text-slate-800 dark:text-slate-100">Ketuk tanggal mulai, lalu tanggal akhir</p>}
         </div>
-        {mode === 'custom' && cs && !ce && <p className="rounded-xl p-3 text-xs bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300">Baru tanggal mulai. Ketuk tanggal akhir, atau langsung lihat untuk 1 hari saja.</p>}
-        {incToday && <p className="rounded-xl p-3 text-xs bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300" data-testid="pick-note">Rentang sampai hari ini: hari ini belum selesai, jadi angkanya sementara.</p>}
         <Button size="full" disabled={!range} onClick={() => onGo(mode === 'week' ? { ...range, mode: 'week', paidOn } : { ...range, mode: 'custom' })} data-testid="pick-go">Lihat gajian</Button>
       </div>
     </Modal>
@@ -333,7 +330,6 @@ function WeeklySlip({ employee, slip, onChangeDate, onClose }) {
         {slip.mode === 'week' ? `Dibayar ${dayLabel(slip.paidOn)}` : 'Rentang custom'} <ChevronDown className="w-4 h-4 text-slate-400" />
       </button>
       <p className="text-xs text-center text-slate-500 dark:text-slate-400" data-testid="slip-periode">Periode {periodText(slip.start, slip.end)} · {days} hari</p>
-      {slip.end >= toLocalDateString() && <p className="text-xs text-center text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 rounded-lg px-2 py-1" data-testid="slip-note">Sampai hari ini: hari ini belum selesai, jadi angkanya sementara.</p>}
     </div>
   );
   const fallback = (

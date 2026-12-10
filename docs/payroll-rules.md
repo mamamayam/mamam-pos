@@ -60,7 +60,7 @@ hari gajian sampai sehari sebelum hari gajian berikutnya (gajian Rabu = Rabu–S
 
 - Detail karyawan (Bulanan) punya **Gajian minggu ini** (tanggal gajian = hari ini; periode 7 hari ke belakang, hari ini tidak ikut) dan **Pilih hari gajian lain…** (kalender).
 - Kalender dua mode: **7 hari ke belakang** (bawaan; ketuk tanggal gajian, `weekRange` = paidOn−7 s/d paidOn−1) dan **Custom** (ketuk tanggal mulai lalu akhir, maksimal hari ini;
-  tombol cepat Minggu ini = Senin s/d hari ini dan Minggu lalu = Senin s/d Minggu). Rentang sampai hari ini diberi catatan "angkanya sementara".
+  tombol cepat Minggu ini = Senin s/d hari ini dan Minggu lalu = Senin s/d Minggu). Tidak ada kotak catatan "angkanya sementara" (dibuang 10 Des 2026: popup jadi naik turun).
 - Angka dihitung hidup oleh `usePayrollData({ period, exact: true })`: rentang PERSIS seperti dipilih, tanpa pemotongan minggu peralihan dan tanpa membaca penutupan periode. Mesin gaji tidak berubah.
 - Tabel `payroll_snapshots` (migrasi 027) sempat dibuat tapi TIDAK dipakai lagi (kosong, tidak dibaca/ditulis app); boleh dihapus kalau pemilik mau.
 

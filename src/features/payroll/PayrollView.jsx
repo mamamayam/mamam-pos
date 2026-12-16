@@ -217,11 +217,10 @@ function EmployeeSheets({ data, period, employeeId, forceOpen = false, title, fa
 }
 
 /** Bagian di bawah detail bulanan: gajian per karyawan untuk rentang mingguan/custom. Sheet-nya dibuka induk (PayrollGroup). */
-function GajianSection({ today, onSlip, onPick }) {
+function GajianSection({ onPick }) {
   return (
-    <div className="pt-2 space-y-3 border-t border-slate-100 dark:border-slate-800" data-testid="gajian-section">
-      <Button size="full" onClick={() => onSlip({ ...weekRange(today), mode: 'week', paidOn: today })} data-testid="gajian-minggu-ini">Gajian minggu ini</Button>
-      <Button size="full" variant="secondary" onClick={onPick} data-testid="gajian-pilih">Pilih hari gajian lain…</Button>
+    <div className="pt-2 border-t border-slate-100 dark:border-slate-800" data-testid="gajian-section">
+      <Button size="full" onClick={onPick} data-testid="gajian-pilih">Pilih hari gajian</Button>
     </div>
   );
 }
@@ -448,7 +447,7 @@ function PayrollGroup({ period }) {
 
       <EmployeeSheets
         data={data} period={period} employeeId={selectedId} onClose={closeDetail}
-        bottom={selected && <GajianSection today={today} onSlip={setSlip} onPick={() => setPick(slip || { mode: 'week', paidOn: today })} />}
+        bottom={selected && <GajianSection onPick={() => setPick(slip || { mode: 'week', paidOn: today })} />}
       />
 
       {/* Slip dan pilih tanggal dirender SETELAH detail supaya tampil di atasnya (urutan buka = urutan tumpukan). */}

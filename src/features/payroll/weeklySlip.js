@@ -4,7 +4,7 @@ import { shiftIsoDays } from './payday';
  * weeklySlip — rentang gajian mingguan/custom per karyawan. FUNGSI MURNI (dites).
  *
  * Gaji mingguan hanyalah SUDUT PANDANG (permintaan pemilik 9–10 Des 2026): layar utama Penggajian = Bulanan; dari detail karyawan,
- * "Gajian minggu ini" / "Pilih hari gajian lain…" menghitung rentang tanggal hidup dari data. TIDAK ada status dibayar/belum dan tidak ada
+ * "Pilih hari gajian" menghitung rentang tanggal hidup dari data. TIDAK ada status dibayar/belum dan tidak ada
  * snapshot: pembayaran dicatat manual di Pengeluaran. Rentang bawaan = 7 hari sebelum tanggal gajian; Custom = rentang bebas.
  */
 export const WEEK_DAYS = 7;

@@ -46,7 +46,7 @@ hari gajian sampai sehari sebelum hari gajian berikutnya (gajian Rabu = Rabu–S
 
 - **Layar Penggajian owner = BULANAN saja** (permintaan pemilik 9 Des 2026; menggantikan tab per hari gajian 8 Des: karyawan punya hari gajian berbeda-beda, jadi
   gaji mingguan hanya sudut pandang). Tutup Periode tinggal untuk bulanan. Gajian mingguan dilakukan **per karyawan** dari detailnya (lihat "Snapshot gajian" di bawah).
-  `employees.payday` tetap dipakai untuk hari gajian bawaan (chip cepat di "Pilih hari gajian lain").
+  `employees.payday` tetap dipakai untuk hari gajian bawaan (chip cepat di "Pilih hari gajian").
 - **Minggu peralihan (ganti hari gajian di tengah jalan)**: karyawan yang sudah masuk periode mingguan yang DITUTUP dan beririsan dengan periode barunya dihitung
   mulai sehari setelah tutupan terakhir itu (`clipPeriod`, `closedUntilByEmployee`): periode jadi lebih pendek (atau seluruhnya dilewati kalau sudah tertutup), tanpa
   hari ganda dan tanpa hari terlewat karena periode satu hari gajian saling menyambung. Kartunya diberi badge "peralihan · mulai <tanggal>".
@@ -58,7 +58,7 @@ hari gajian sampai sehari sebelum hari gajian berikutnya (gajian Rabu = Rabu–S
 `weeklySlip.js` (dites). Hanya SUDUT PANDANG, tanpa penyimpanan: **tidak ada Tutup Periode mingguan, tidak ada snapshot, dan tidak ada status sudah/belum dibayar**
 (pembayaran dicatat manual di Pengeluaran; status itu mengganggu dan dibuang 10 Des 2026).
 
-- Detail karyawan (Bulanan) punya **Gajian minggu ini** (tanggal gajian = hari ini; periode 7 hari ke belakang, hari ini tidak ikut) dan **Pilih hari gajian lain…** (kalender).
+- Detail karyawan (Bulanan) punya satu tombol **Pilih hari gajian** (kalender; tombol "Gajian minggu ini" dibuang 17 Des 2026).
 - Kalender dua mode: **7 hari ke belakang** (bawaan; ketuk tanggal gajian, `weekRange` = paidOn−7 s/d paidOn−1) dan **Custom** (ketuk tanggal mulai lalu akhir, maksimal hari ini;
   tombol cepat Minggu ini = Senin s/d hari ini dan Minggu lalu = Senin s/d Minggu). Tidak ada kotak catatan "angkanya sementara" (dibuang 10 Des 2026: popup jadi naik turun).
 - Angka dihitung hidup oleh `usePayrollData({ period, exact: true })`: rentang PERSIS seperti dipilih, tanpa pemotongan minggu peralihan dan tanpa membaca penutupan periode. Mesin gaji tidak berubah.
